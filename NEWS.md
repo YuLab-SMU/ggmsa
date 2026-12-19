@@ -1,3 +1,17 @@
+# ggmsa 1.21.0.001
+
++ `seqlogo_data()` precomputes glyph templates per character and builds all logo vertices with vectorised arithmetic (10x500 2.31s -> 0.33s, 10x2000 8.76s -> 2.2s, 10x5000 19.4s -> 4.4s) (2026-12-19, Sat)
++ `color_visibility()` (`by_conservation = TRUE`) caches one colour ramp per unique colour instead of rebuilding a 100-step ramp for every cell (30x5000: ~203s -> ~0.24s) (2026-12-19, Sat)
++ `bar_data()`, `get_consensus()` and `tidy_color()` compute per-position frequencies with one `table()` and reorder/colour by `match()`/`order()` instead of split+loop (30x5000: 1.5-2.4s -> 0.11-0.17s) (2026-12-19, Sat)
++ `simplot()` reuses the query character vector and uses cumulative sums for window similarity; `adjustMSA()` doubles rows and computes positions/offsets vectorised (100x36: ~3.2s -> ~0.03s), and no longer emits extra bogus NA rows for characters outside `lev_molecule` (2026-12-19, Sat)
++ `msa_data()` expands glyphs per character group with vectorised arithmetic instead of a per-cell `lapply`; `bar_data()`, `get_consensus()`, `tidy_color()` and `seqlogo_data()` now group rows by position once with `split()`. Measured: glyph expansion of 4104 cells 5.3s -> ~1.2s (10k cells 23s -> ~2.3s, 20k cells 78s -> ~4.2s), and the column helpers at 5000 positions 4.5-13.7s -> ~1.5-3.7s (2026-12-19, Sat)
++ `tidy_color()` with `ref` now compares each position against the reference character; the old code compared against a 1x1 tibble and produced wrong colours when `consensus_views = TRUE` + `ref` was used (2026-12-19, Sat)
++ `by_conservation = TRUE` now works with `consensus_views = TRUE` and applies each position's conservation to its own cells; the per-position table is matched by `position` rather than by column order (2026-12-19, Sat)
++ `tidy_msa()` gives clear errors for empty input, unaligned sequences of unequal length and `start > end`; `geom_msa()` validates `font` and the `dms = TRUE` precondition (`bind_avg` column); `facet_msa()` validates `field` (2026-12-19, Sat)
++ `geom_seed(star = TRUE)` passes the asterisk scale to its layer as `char_scale_2` instead of storing it in a global option, so multiple plots no longer change each other's star sizes at render time (2026-12-19, Sat)
++ `gghelix()` / `geom_helix()` with `color_by = "length"` or `"value"` now colours by the `length` / `value` columns instead of row order; `geom_msa()` no longer garbles Clustal legend labels when `font = NULL` (2026-12-19, Sat)
++ `seqdiff()` rejects single or unequal-length sequences; `nucleotide_difference_count()` uses the `position` column explicitly; removed unused `tidyr::gather` and `ggplot2::aes_()` imports; updated documentation and tests (2026-12-19, Sat)
+
 # ggmsa 1.20.0
 
 + Bioconductor RELEASE_3_24 (2026-11-25, Wed)

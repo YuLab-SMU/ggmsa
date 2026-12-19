@@ -3,7 +3,7 @@
 ##' @title assign_dms
 ##' @param x data frame from tidy_msa()
 ##' @param dms dms data frame
-##' @return tree
+##' @return data frame with `mutation` and `bind_avg` columns
 ##' @export
 ##' @author Lang Zhou
 

@@ -96,6 +96,7 @@ test_that("facet_msa no longer overwrites unrelated layers (#20, #41)", {
         geom_point(aes(x = position, y = val), data = ann) +
         facet_msa(field = 11)
     kept <- Filter(function(ly) is.data.frame(ly$data) &&
+                       "val" %in% names(ly$data) &&
                        identical(ly$data$val, ann$val), p$layers)
     expect_length(kept, 1)
 })

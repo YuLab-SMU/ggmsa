@@ -72,7 +72,7 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
 `dms` 把逐位结合活性（`assign_dms()` 合过来的 `bind_avg`）当连续 fill。
 `font = NULL` 退化成纯 tile 图。
 
-**字形**：`helvetical` / `mono` / `TimesNewRoman` / `DroidSansMono` 四套。轮廓是预先转好的多边形，
+**字形**：`helvetical` / `mono` / `TimesNewRoman` / `DroidSansMono` / `AlleleMono` 五套。轮廓是预先转好的多边形，
 存在 `R/sysdata.rda` 的 `font_fam` 里，**跟系统字体无关**，也不需要装字体。
 
 **叠加图层**：`facet_msa(field)` 横向切图、`geom_msaBar()` 底部保守度柱、
@@ -210,9 +210,11 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
 - 组合场景回归清单见 `tests/testthat/test-position-highlight.R`，覆盖
   seqlogo / seed / GC / msaBar / none_bg / consensus / use_dot / seq_name / border / facet
   与 highlight 的两两组合，改数据流相关代码后至少跑一遍它。
-- **导出臃肿看对象数，别看字节**：`ggsave(..., device = svg)` 再数 `<path`。
+- **导出臃肿看对象数，别看字节**：`ggsave(..., device = svg)` 再数元素数。当前栈（ggplot2 4.x +
+  svglite 2.x）输出的是 `<rect>`（背景 tile / 高亮框）和 `<polygon>`（每格字形合并成一个），
+  **没有 `<path>`**；用 `grep -o '<rect' f.svg | wc -l` 和 `grep -o '<polygon' f.svg | wc -l` 计数。
   重复 tile 在 PDF 里只是一串 `re`/`f`，压缩后体积只掉 3%，但 Illustrator 继承的是对象数量
-  （#74：3600 格的比对 392277 个 path → 7260 个）。
+  （#74：3600 格的比对 `<rect>` 388622 → 3605，SVG 67 MB → 6.1 MB；`<polygon>` 两版都是 3600）。
 - **A/B 新旧行为不用回滚代码**：`assignInNamespace("tile_granularity", function(x) x, "ggmsa")`
   把内部 helper 临时换成恒等函数即可。注意必须在**每种模式下各自重新构造 plot** ——
   layer data 在 `geom_msa()` 调用时就求值完了，复用同一个 `p` 两种模式量出来是一样的（踩过）。
@@ -256,6 +258,13 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
   bar 的数据列 `pos` 改名 `position`。
 - 回归测试：`test-custom_color.R`、`test-legend.R`、`test-position-highlight.R`、
   `test-tile-granularity.R`、`test-msa-bar-composition.R`。
+- **2026-12-19 审计修复**（`1.21.0.001`）：`by_conservation` 可与 `consensus_views` 组合且色值按
+  `position` 对齐（旧实现按列位置 merge，行序错位并在 consensus 分支笛卡尔积崩溃）；
+  `tidy_msa()`/`geom_msa()`/`facet_msa()` 增加输入校验（空输入、不等长、`start > end`、未知 font、
+  `dms` 缺 `bind_avg`、非法 `field`）；`geom_seed(star = TRUE)` 的星号比例改为 `char_scale_2` 图层参数，
+  不再经全局 `options()` 传递；`gghelix()`/`geom_helix()` 的 `color_by = "length"/"value"` 真正按
+  `length`/`value` 列上色；`geom_msa()` 的 Clustal 图例 label 不再渲染成 `c(...)`；`seqdiff()` 校验
+  两条等长序列；删除未使用的 `gather`/`aes_` import；回归测试 `test-audit-fixes.R`。
 
 未修，已知还坏的：
 
@@ -270,16 +279,31 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
   ④ 未分面直接上 `patchwork::wrap_plots(bar, main)` → bar 整体右移约 77px，列对不上
   （patchwork 1.3.2 的 `align_plots()` 已废弃且对 patchwork 报错，没有轴对齐能力）。
   顺带：全包只有 `ggplot_add.msaBar` 用到 `insert_top`。
-- **`dms = TRUE` 单独用会炸**（`ggplot_build()` 阶段）：`Continuous value supplied to a discrete scale`。
-  `sacle_tile_cols` 是无条件挂上去的，而 dms 分支把 fill 换成了连续的 `bind_avg`；
-  调用方自己再补一条连续 scale 才能用。跟 #68 同源，smoke 出来的新账，#74 前后一模一样。
-- **`+ coord_fixed()` 写在 `+ facet_msa()` 后面会废**：警告/报错
+- **`dms = TRUE` 需要输入带 `bind_avg` 列**（由 `assign_dms()` 生成）；缺少时 2026-12-19 起入口
+  报明确错：dms = TRUE requires a bind_avg column; run assign_dms() first.
+  旧的 `Continuous value supplied to a discrete scale` 已不复现（连续 scale 已挂上，`test-dms.R` 覆盖）。
+- **`facet_msa()` 与 `coord_fixed()` 不兼容（#72 仍 open）**：`facet_msa()` 会无条件加
+  `coord_cartesian()` 替换掉 `theme_msa()` 的 `coord_fixed()`，所以默认分面 tile 不是方形；
+  `facet_msa()` **之后**再加 `coord_fixed()` 能过 `ggplot_build()`，但 `ggsave()` 会报
   `facet_wrap() can't use free scales with coord_cartesian() with a fixed ratio argument`，
-  出来的 tile 不是方形；`coord_fixed()` 写在 `facet_msa()` **前面**则一切正常。
-  这大概率就是 #72 "tile 非方形" 的真实形态 —— 修 #72 前先确认这条。
+  写在**前面**又会被 `facet_msa()` 替换。真正修需要改分面实现（如拆成 patchwork 面板），不是换顺序能解决的。
 - 顺手记：`geom_helix()` 必须给 `helix_data` 参数，没数据直接调会 `argument "helix_data" is missing`。
-- `color = "Clustal"` 时图例 label 很怪（一个颜色对应一长串字符，且有重复 key）。以前图例根本不显示所以没暴露，
-  #68 修完才看得见。属既有问题，暂未处理。
-- `consensus_views = TRUE` + `font = NULL` + `show.legend = TRUE` 不会触发
-  `stop("legends catn't be shown in the consensus view!")` —— 那个 guard 在 `font != NULL` 的代码路径里。
-- 大面积 `aes_()` / `tidyr::gather()` 待现代化（#64 及 deprecation 噪音）。
+- ~~`color = "Clustal"` 图例 label 很怪~~（2026-12-19 已修：`font = NULL` 时 `xx[["character"]]`
+  不再把字符渲染成 `c(...)` 向量语法，同色字符去重；回归测试见 `test-audit-fixes.R`）。
+- ~~`consensus_views = TRUE` + `font = NULL` + `show.legend = TRUE` 不触发 guard~~（已修：
+  guard 在 `R/geom_msa.R` 无条件生效，`test-dms.R` 覆盖）。
+- ~~大面积 `aes_()` / `tidyr::gather()` 待现代化~~（代码已换成 `pivot_longer()`/tidy eval，
+  2026-12-19 也删掉了 NAMESPACE 与 roxygen 里残留的 `gather`/`aes_` import）。
+
+## 9. 性能要点（2026-12-19 审计）
+
+- `font = NULL` 跳过字形展开：sample.fasta 4104 格从 5.27 s 降到 0.001 s，SVG 5.45 MB → 0.66 MB。大比对优先用。
+- 2026-12-19 第二轮：`msa_data()` 字形展开改为按字符预计算 + 向量化（4104 格 ~1.2 s，1 万格 ~2.3 s，
+  2 万格 ~4.2 s）；`bar_data()` / `get_consensus()` / `tidy_color()` / `seqlogo_data()` 改为按 position
+  `split()` 一次分组。
+- 2026-12-19 第三轮（子代理完成，主代理验收）：`seqlogo_data()` 按字符预计算模板 + 向量化拼装
+  （10×500 0.33 s，10×2000 2.2 s，10×5000 4.4 s）；`color_visibility()` 按唯一颜色缓存色阶
+  （30×5000 0.24 s；改前 ~203 s）；`bar_data()`/`get_consensus()`/`tidy_color()` 改为一次 `table()` +
+  向量化查找（30×5000 0.11–0.17 s）；`simplot()` 窗口均值用累计和；`adjustMSA()` 向量化
+  （100×36 ~0.03 s，且不再为 `lev_molecule` 之外字符多产 NA 行）。
+- 完整报告：`../ggmsa-audit-2026-12-19.md`（五份原始报告在 `/tmp/ggmsa-audit/`）。

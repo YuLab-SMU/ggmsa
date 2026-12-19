@@ -37,18 +37,27 @@ ly_bar <- function(tidy){
 ##' @author Lang Zhou
 bar_data <- function(tidy){
     character_position <- unique(tidy$position)
-    conservation_score <- lapply(character_position, function(j) {
-        cloumn_data <- tidy[tidy$position == j, ]
-        character_frequency <- table(cloumn_data$character) %>% as.data.frame
-        max_frequency <- character_frequency[character_frequency[2] ==
-                                                 max(character_frequency[2]),]
-        max_frequency$Var1 <- as.character(max_frequency$Var1)
-        if(nrow(max_frequency) == 1) {
-            max_frequency <- max_frequency[1,]
-        }else {
-            max_frequency <- max_frequency[1,]
-        }
-}) %>% do.call("rbind", .)
-    conservation_score["position"] <- character_position
+    if (length(character_position) == 0L) {
+        return(NULL)
+    }
+    posf <- factor(tidy$position, levels = character_position)
+    ## one table for every column: rows in first-appearance position order,
+    ## columns in alphabetical character order (which.max ties -> first column)
+    tab <- table(posf, tidy$character)
+    nc <- ncol(tab)
+    if (nc == 0L) {
+        Var1 <- rep(NA_character_, length(character_position))
+        Freq <- rep(0L, length(character_position))
+    } else {
+        best <- max.col(tab, ties.method = "first")
+        Freq <- as.integer(tab[cbind(seq_along(character_position), best)])
+        Var1 <- colnames(tab)[best]
+        Var1[Freq == 0L] <- NA_character_
+    }
+    conservation_score <- data.frame(Var1 = Var1,
+                                     Freq = Freq,
+                                     position = character_position,
+                                     stringsAsFactors = FALSE)
+    rownames(conservation_score) <- as.character(character_position)
     return(conservation_score)
 }

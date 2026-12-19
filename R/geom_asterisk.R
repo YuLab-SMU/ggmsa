@@ -40,10 +40,12 @@ geom_asterisk <- function(mapping = NULL,
 
 ##' @importFrom grid polygonGrob
 ##' @importFrom grid gpar
-SeedStar <- function(x = NULL , y = NULL) {
+SeedStar <- function(x = NULL , y = NULL, char_scale_2 = NULL) {
 
     char_width <- getOption("asterisk_width")
-    char_scale_2 <- getOption("char_scale_2")
+    if (is.null(char_scale_2)) {
+        char_scale_2 <- getOption("char_scale_2")
+    }
 
     x_width <- char_scale_2 * diff(range(star$y))
     star$x = star$x * x_width/diff(range(star$x))
@@ -70,10 +72,12 @@ Geomasterisk <- ggproto("Geomasterisk", Geom,
                          default_aes = aes(fill = "black"),
                          draw_key = draw_key_polygon,
 
-                         draw_panel = function(data, panel_params, coord) {
+                         draw_panel = function(data, panel_params, coord,
+                                               char_scale_2 = NULL) {
                              data <- coord$transform(data, panel_params)
                              grobs <- lapply(seq_len(nrow(data)), function(i) {
-                                          SeedStar(data$x[i], data$y[i])
+                                          SeedStar(data$x[i], data$y[i],
+                                                   char_scale_2 = char_scale_2)
                                       })
                              class(grobs) <- "gList"
                              ggplot2:::ggname("geom_asterisk", 

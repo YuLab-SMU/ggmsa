@@ -76,7 +76,6 @@ importFrom(ggfun,geom_xspline)
 importFrom(ggplot2,
   Geom,
   aes,
-  aes_,
   coord_cartesian,
   coord_fixed,
   draw_key_polygon,
@@ -141,7 +140,6 @@ importFrom(methods,
 importFrom(patchwork,wrap_plots)
 importFrom(seqmagick,fa_read)
 importFrom(stats,setNames)
-importFrom(tidyr,gather)
 importFrom(utils,
   getFromNamespace,
   globalVariables,

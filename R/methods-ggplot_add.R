@@ -22,6 +22,10 @@ msa_source_data <- function(plot) {
         if (!is.null(panel)) {
             return(plot[[panel]]$ggmsa_data)
         }
+        if (length(plot$layers) == 0L) {
+            stop("No alignment data found: add this layer to a plot built with ",
+                 "ggmsa() or geom_msa().", call. = FALSE)
+        }
         return(plot$layers[[1]]$data)
     }
     plot$ggmsa_data

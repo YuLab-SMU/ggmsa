@@ -120,52 +120,90 @@ seqlogo_data <- function(data, font = "DroidSansMono",
     #total_heigh <- getOption("total_heigh")
     logo_width <- getOption("logo_width", 0.9)
     ## assign the start postion to the first label
-    col_num <- as.numeric(levels(factor(tidy$position))) 
-    moti_da <- lapply(col_num, function(j){
-        ## Calculate the char frequency in each column
-        clo <- tidy[tidy$position == j, ] 
-        fre <- prop.table(table(clo$character))
-        ## total_heigh is overall hight, the height of each char is assigned.
-        ywidth <- sort(total_heigh * fre ) 
-        ## calling color scheme
-        column_char_color <- data.frame(unique(clo[c("character", "color")])) 
-        font_f <- font_fam[[font]]
-        motif_char <- font_f[names(ywidth)]
-        ds_ <- lapply(seq_along(motif_char), function(i){
-            ds_ <- motif_char[[i]]
-            names(ds_)[names(ds_) == "x"] <- "logo_x"
-            names(ds_)[names(ds_) == "y"] <- "logo_y"
-            ds_$char <- names(motif_char[i])
-            #width = .9
-            ds_$logo_x <- ds_$logo_x * logo_width/diff(range(ds_$logo_x)) 
-            #hight = overall hight * frequency
-            ds_$logo_y <- ds_$logo_y * ywidth[[i]]/diff(range(ds_$logo_y))
-            ymotif <- sum(ywidth[0:(i - 1)]) # sum-hight currently
-            #  moving char horizontally
-            ds_$logo_x <- ds_$logo_x - min(ds_$logo_x) - logo_width/2 + j
-            ds_$logo_y <- ds_$logo_y - min(ds_$logo_y) - ywidth[[i]]/2 + 
-                          ymotif + ywidth[[i]]/2
-            if (top) {
-              ds_$logo_y <- ds_$logo_y + nrow(tidy[tidy$position == j, ]) + .5
-            }
-            ## ds_$y - min(ds_$y) - ywidth[[i]]/2: Centered at zero
-            ## + ymotif: sum-hight that are below the char currently
-            ## + ywidth[[i]]/2: the char height currently
-            ds_$group <- paste0("P", j, '-', "Char", names(motif_char[i]))
-            ds_$color <- column_char_color[column_char_color$character == 
-                                           unique(ds_$char), "color"]
-            return(ds_)
-         })
-        ds <- do.call(rbind, ds_)
-        return(ds)
-  })
-    moti_da <- do.call(rbind, moti_da)
+    col_num <- as.numeric(levels(factor(tidy$position)))
+    pos_groups <- split(seq_len(nrow(tidy)),
+                        factor(tidy$position, levels = as.character(col_num)))
+
+    ## One spec row per (position, character) in the original stacking order:
+    ## positions ascending, characters by ascending height, ties by table order.
+    spec_parts <- lapply(seq_along(col_num), function(k) {
+        j <- col_num[k]
+        clo <- tidy[pos_groups[[k]], ]
+        tb <- table(clo$character)
+        fre <- tb / sum(tb)
+        ywidth <- sort(total_heigh * fre)
+        chars <- names(ywidth)
+        nc <- length(chars)
+        cc <- unique(clo[c("character", "color")])
+        list(j = rep(j, nc),
+             char = chars,
+             w = as.numeric(ywidth),
+             ymotif = vapply(seq_along(ywidth),
+                             function(i) sum(ywidth[0:(i - 1)]), numeric(1)),
+             nseq = rep(nrow(clo), nc),
+             color = cc$color[match(chars, as.character(cc$character))])
+    })
+    spec_cols <- c("j", "char", "w", "ymotif", "nseq", "color")
+    spec_list <- lapply(spec_cols, function(nm)
+        unlist(lapply(spec_parts, `[[`, nm), use.names = FALSE))
+    names(spec_list) <- spec_cols
+    spec <- structure(spec_list, class = "data.frame",
+                      row.names = .set_row_names(length(spec_list$j)))
+
+    ## Precompute each glyph once; the per-vertex arithmetic below is the
+    ## same sequence of operations as the original per-character version.
+    font_f <- font_fam[[font]]
+    glyphs <- lapply(unique(spec$char), function(ch) {
+        dd <- font_f[[ch]]
+        lx <- dd$x * logo_width/diff(range(dd$x))
+        lx <- lx - min(lx) - logo_width/2
+        list(lx = lx, oy = dd$y, diffy = diff(range(dd$y)),
+             min_oy = min(dd$y), ord = dd$order, n = nrow(dd))
+    })
+    names(glyphs) <- unique(spec$char)
+
+    pool_lx <- unlist(lapply(glyphs, `[[`, "lx"), use.names = FALSE)
+    pool_oy <- unlist(lapply(glyphs, `[[`, "oy"), use.names = FALSE)
+    pool_ord <- unlist(lapply(glyphs, `[[`, "ord"), use.names = FALSE)
+    pool_diffy <- unname(vapply(glyphs, `[[`, numeric(1), "diffy"))
+    pool_min_oy <- unname(vapply(glyphs, `[[`, numeric(1), "min_oy"))
+    ns <- unname(vapply(glyphs, `[[`, integer(1), "n"))
+    starts <- unname(c(0L, cumsum(ns)))
+
+    ci <- match(spec$char, names(glyphs))
+    nv <- ns[ci]
+    pool_idx <- rep(starts[ci], times = nv) + sequence(nv)
+    w <- rep(spec$w, times = nv)
+    half <- rep(spec$w / 2, times = nv)
+    diffy <- rep(pool_diffy[ci], times = nv)
+    min_oy <- rep(pool_min_oy[ci], times = nv)
+
+    logo_x <- pool_lx[pool_idx] + rep(spec$j, times = nv)
+    logo_y <- (pool_oy[pool_idx] * w) / diffy
+    logo_y <- logo_y - (min_oy * w) / diffy
+    logo_y <- logo_y - half
+    logo_y <- logo_y + rep(spec$ymotif, times = nv)
+    logo_y <- logo_y + half
+    if (top) {
+        logo_y <- logo_y + rep(spec$nseq, times = nv) + .5
+    }
+
+    char <- rep(spec$char, times = nv)
+    group <- rep(paste0("P", spec$j, "-Char", spec$char), times = nv)
+    moti_da <- structure(
+        list(logo_x = logo_x,
+             logo_y = logo_y,
+             order = pool_ord[pool_idx],
+             char = char,
+             group = group,
+             color = rep(spec$color, times = nv)),
+        class = "data.frame", row.names = .set_row_names(length(logo_x))
+    )
     moti_da$name <- as.character(tidy[1,1])
     other_cn <- names(moti_da)[!names(moti_da) == 'name']
     moti_da <- moti_da[c("name", other_cn)]
     add_col <- tidy[,!names(tidy) %in% names(moti_da)]
-    moti_da <- cbind(add_col[1,], moti_da, row.names = NULL)
-    return(moti_da)
+    cbind(add_col[1,], moti_da, row.names = NULL)
 }
 
 

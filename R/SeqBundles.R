@@ -73,37 +73,39 @@ ggSeqBundle <- function(msa,
 
 adjustMSA <- function(df_msa, lev_molecule, line_width, 
                       line_thickness, bundle_color, line_high) {
-    data_scale <- lapply(nrow(df_msa) %>% seq_len(), function(i) {
-        d <- df_msa[i,]
-        d[2,] <-  d[1,]
-        d[1,"position_adj"] <- d[1,"position"] - line_width
-        d[2,"position_adj"] <- d[2,"position"] + line_width
-        d
-    }) %>% do.call("rbind",.)
+    n <- nrow(df_msa)
+    idx <- rep(seq_len(n), each = 2L)
+    data_scale <- df_msa[idx, , drop = FALSE]
+    data_scale$position_adj <- rep(df_msa$position, each = 2L) +
+        rep(c(-line_width, line_width), times = n)
+    data_scale$y <- as.numeric(factor(data_scale$character, levels = lev_molecule))
+    ## characters outside lev_molecule have y = NA; they cannot be spline control points
+    data_scale <- data_scale[!is.na(data_scale$y), , drop = FALSE]
 
-    data_scale$y <- factor(data_scale$character, levels = lev_molecule) %>%
-      as.numeric()
-
-    data_adj <- lapply(data_scale$group %>% unique, function(g) {
-        data_group <- data_scale[data_scale$group == g,]
-        thickness <- line_thickness / factor(data_group$name) %>% 
-          as.numeric %>%
-          max
-        
-        dd_adj <- lapply(unique(data_group$position), function(i){
-            df_pos <- data_group[data_group$position == i,]
-            lapply(unique(df_pos$y), function(j){
-                df_y <- df_pos[df_pos$y == j,]
-                thick_lev <- df_y$name %>% factor %>% as.numeric - 1
-                df_y$y_adj <- df_y$y - 0.4 + line_high + thickness * 
-                              thick_lev + line_thickness * (g - 1)
-                df_y
-            }) %>% do.call("rbind",.)
-        }) %>% do.call("rbind",.)
-    dd_adj$bundle_color <- bundle_color[[g]]
-    dd_adj
-    }) %>% do.call("rbind",.)
-    return(data_adj)
+    data_adj <- lapply(unique(data_scale$group), function(g) {
+        data_group <- data_scale[data_scale$group == g, , drop = FALSE]
+        name_code <- as.numeric(factor(data_group$name))
+        thickness <- line_thickness / max(name_code)
+        name_order <- if (is.factor(data_group$name)) {
+            as.integer(data_group$name)
+        } else {
+            match(data_group$name, sort(unique(data_group$name)))
+        }
+        # factor() re-levels to the names present in each (position, y) group
+        thick_lev <- stats::ave(name_order, data_group$position, data_group$y,
+                                FUN = function(v) match(v, sort(unique(v)))) - 1
+        y_adj <- data_group$y - 0.4 + line_high +
+            thickness * thick_lev + line_thickness * (g - 1)
+        pos_rank <- match(data_group$position, unique(data_group$position))
+        y_rank <- stats::ave(data_group$y, data_group$position,
+                             FUN = function(v) match(v, unique(v)))
+        o <- order(pos_rank, y_rank)
+        dd_adj <- data_group[o, , drop = FALSE]
+        dd_adj$y_adj <- y_adj[o]
+        dd_adj$bundle_color <- bundle_color[[g]]
+        dd_adj
+    })
+    do.call(rbind, data_adj)
 }
 
 ##' @importFrom ggplot2 element_line

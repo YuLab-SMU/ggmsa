@@ -9,8 +9,8 @@
 ##' and 'DroidSansMono', 'TimesNewRoman', 'AlleleMono'. . Defaults is 'helvetical'. 
 ##' If you specify font = NULL, only the background box will be printed.
 ##' @param color A Color scheme. One of 'Clustal', 'Chemistry_AA', '
-##' Shapely_AA', 'Zappo_AA', 'Taylor_AA','LETTER','CN6', 'Chemistry_NT', 
-##' 'Shapely_NT', 'Zappo_NT', 'Taylor_NT'.Defaults is 'Chemistry_AA.
+##' Shapely_AA', 'Zappo_AA', 'Taylor_AA','LETTER','CN6', 'Hydrophobicity',
+##' 'Chemistry_NT', 'Shapely_NT', 'Zappo_NT', 'Taylor_NT'.Defaults is 'Chemistry_AA.
 ##' @param custom_color A data frame with two cloumn called "names" and 
 ##' "color".Customize the color scheme.
 ##' @param order vectors.Specified sequences order.
@@ -90,6 +90,11 @@ msa_data <- function(tidymsa, font = "helvetical",
     if (is.null(font)) {
         return(y)
     }
+    if (!is.character(font) || length(font) != 1L || !font %in% names(font_fam)) {
+        stop("Unknown font '", paste(font, collapse = ", "), "'. ",
+             "Available fonts: ", paste(names(font_fam), collapse = ", "), ".",
+             call. = FALSE)
+    }
 
     ## calling internal polygons
     font_f <- font_fam[[font]]
@@ -126,64 +131,90 @@ msa_data <- function(tidymsa, font = "helvetical",
           diff(range(y$new_position))/diff(range(y$position))
     }
 
-    yy <- lapply(seq_len(nrow(y)), function(i) {
-        d <- y[i, ]
-        dd <- data_sp[[d$character]]
-        if(d$character == "."){ # '.' without zooming
-          if ("new_position" %in% colnames(d)){
-              dd$x <- dd$x - min(dd$x) + d$new_position - diff(range(dd$x))/2
-          }else{
-              dd$x <- dd$x - min(dd$x) + d$position - diff(range(dd$x))/2
-          }
-          dd$y <- dd$y - min(dd$y) + d$ypos - diff(range(dd$y))/2
-        }else {# other characters
-            char_scale <- diff(range(dd$x))/diff(range(dd$y))#equal proportion
-            #y_width = char_width, x-width scaled proportionally
-            if(diff(range(dd$x)) <= diff(range(dd$y))) {
-                dd$x <- dd$x * (char_width * char_scale)/diff(range(dd$x))
-                # for ggtreeExtra
-                if ("new_position" %in% colnames(d)){
-                    dd$y <- (dd$y * char_width)/diff(range(dd$y)) * scale_n
-                    dd$x <- dd$x - min(dd$x) + d$new_position - 
-                      (char_width * char_scale)/2
-                    dd$y <- dd$y - min(dd$y) + d$ypos - scale_n * char_width/2
-                }else{
-                    dd$y <- (dd$y * char_width)/diff(range(dd$y))
-                    dd$x <- dd$x - min(dd$x) + d$position - 
-                      (char_width * char_scale)/2
-                    dd$y <- dd$y - min(dd$y) + d$ypos - char_width/2
+    n_cells <- nrow(y)
+    has_new <- "new_position" %in% colnames(y)
+    cell_cols <- colnames(y)
+    cell_cols <- cell_cols[!cell_cols %in% c("x", "y", "ypos")]
+    if (has_new) {
+        cell_pos <- y$new_position
+    } else {
+        cell_pos <- y$position
+    }
+    ypos <- y$ypos
+
+    ## Precompute the scaled glyph for each character once, instead of
+    ## rebuilding a data.frame for every cell (see bench: 4104 cells ~5 s).
+    unique_chars <- as.character(unique(y$character))
+    glyph_info <- lapply(unique_chars, function(ch) {
+        dd <- data_sp[[ch]]
+        rngx <- diff(range(dd$x))
+        rngy <- diff(range(dd$y))
+        if (ch == ".") { # '.' without zooming
+            xs <- dd$x
+            ys <- dd$y
+            offx <- rngx / 2
+            offy <- rngy / 2
+        } else {
+            char_scale <- rngx / rngy
+            if (rngx <= rngy) {
+                xs <- dd$x * (char_width * char_scale) / rngx
+                offx <- (char_width * char_scale) / 2
+                if (has_new) {
+                    ys <- (dd$y * char_width) / rngy * scale_n
+                    offy <- scale_n * char_width / 2
+                } else {
+                    ys <- (dd$y * char_width) / rngy
+                    offy <- char_width / 2
                 }
-            }else{#x_width = char_width, y-width scaled proportionally                                       
-                dd$x <- dd$x * char_width/diff(range(dd$x))
-                # for ggtreeExtra
-                if ("new_position" %in% colnames(d)){
-                    dd$y <- dd$y * 
-                      char_width/(diff(range(dd$y)) * char_scale) * scale_n
-                    dd$x <- dd$x - min(dd$x) + d$new_position - char_width/2
-                    dd$y <- dd$y - min(dd$y) + d$ypos - 
-                      (scale_n * char_width/char_scale)/2
-                }else{
-                    dd$y <- dd$y * char_width/(diff(range(dd$y)) * char_scale)
-                    dd$x <- dd$x - min(dd$x) + d$position - char_width/2
-                    dd$y <- dd$y - min(dd$y) + d$ypos - 
-                      (char_width/char_scale)/2
+            } else {
+                xs <- dd$x * char_width / rngx
+                offx <- char_width / 2
+                if (has_new) {
+                    ys <- dd$y * char_width / (rngy * char_scale) * scale_n
+                    offy <- (scale_n * char_width / char_scale) / 2
+                } else {
+                    ys <- dd$y * char_width / (rngy * char_scale)
+                    offy <- (char_width / char_scale) / 2
                 }
             }
         }
-        cn <- colnames(d)
-        cn <- cn[!cn %in% c('x','y', 'ypos')]
-        for (nn in cn) {
-            dd[[nn]] <- d[[nn]]
-        }
-
-        dd$group <- paste0("V", d$position, "L", d$ypos)
-        return(dd)
+        list(template = dd, xs = xs, ys = ys,
+             min_xs = min(xs), min_ys = min(ys),
+             offx = offx, offy = offy, n = nrow(dd))
     })
+    names(glyph_info) <- unique_chars
 
-    ydf <- do.call(rbind, yy)
+    cells_by_char <- split(seq_len(n_cells),
+                           factor(y$character, levels = unique_chars))
+    chunks <- lapply(unique_chars, function(ch) {
+        info <- glyph_info[[ch]]
+        cells <- cells_by_char[[ch]]
+        if (length(cells) == 0L) return(NULL)
+        tmpl <- info$template
+        nv <- info$n
+        cell_id <- rep(cells, each = nv)
+        vrow <- rep(seq_len(nv), times = length(cells))
+        out <- data.frame(
+            x = info$xs[vrow] - info$min_xs + cell_pos[cell_id] - info$offx,
+            y = info$ys[vrow] - info$min_ys + ypos[cell_id] - info$offy
+        )
+        extra <- setdiff(colnames(tmpl), c("x", "y"))
+        for (nn in extra) out[[nn]] <- tmpl[[nn]][vrow]
+        for (nn in cell_cols) out[[nn]] <- y[[nn]][cell_id]
+        out$group <- paste0("V", y$position[cell_id], "L", ypos[cell_id])
+        out$.cell <- cell_id
+        out$.vrow <- vrow
+        out
+    })
+    ydf <- do.call(rbind, chunks)
+    ydf <- ydf[order(ydf$.cell, ydf$.vrow), , drop = FALSE]
+    ydf$.cell <- NULL
+    ydf$.vrow <- NULL
+    rownames(ydf) <- NULL
     colnames(ydf)[colnames(ydf) == 'y'] <- 'yy'
     ydf$y <- as.numeric(ydf$name)
     ydf <- cbind(label = ydf$name, ydf)
+    return(ydf)
     return(ydf)
 }
 
@@ -203,10 +234,24 @@ msa_data <- function(tidymsa, font = "helvetical",
 ##' aln <- tidy_msa(msa = fasta, start = 10, end = 100)
 ##' @author Guangchuang Yu
 tidy_msa <- function(msa, start = NULL, end = NULL) {
+    if (length(msa) == 0L) {
+        stop("No sequences found.", call. = FALSE)
+    }
     if(inherits(msa, "character") && length(msa) > 1) {
         aln <- msa
     }else {
         aln <- prepare_msa(msa)
+    }
+    if (length(aln) == 0L) {
+        stop("No sequences found.", call. = FALSE)
+    }
+    seq_lengths <- nchar(as.character(aln))
+    if (any(seq_lengths == 0L)) {
+        stop("Sequences must be non-empty.", call. = FALSE)
+    }
+    if (length(unique(seq_lengths)) != 1L) {
+        stop("Sequences must be aligned and have the same length.",
+             call. = FALSE)
     }
     alnmat <- lapply(seq_along(aln), function(i) {
         ##Preventing function collisions
@@ -234,8 +279,19 @@ tidy_msa <- function(msa, start = NULL, end = NULL) {
 
     if (is.null(start)) start <- min(y$position)
     if (is.null(end)) end <- max(y$position)
+    if (length(start) != 1L || length(end) != 1L ||
+            is.na(start) || is.na(end)) {
+        stop("`start` and `end` must each be a single number.", call. = FALSE)
+    }
+    if (start > end) {
+        stop("`start` must be less than or equal to `end`.", call. = FALSE)
+    }
 
-    y <- y[y$position >=start & y$position <= end, ]
+    y <- y[y$position >= start & y$position <= end, ]
+    if (nrow(y) == 0L) {
+        stop("No alignment positions in the requested range (",
+             start, "-", end, ").", call. = FALSE)
+    }
 
     return(y)
 }

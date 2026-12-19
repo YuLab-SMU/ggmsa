@@ -17,8 +17,8 @@
 ##' seqdiff(fas[1], reference=1)
 seqdiff <- function(fasta, reference=1) {
     sequence <- readBStringSet(fasta)
-    if (length(sequence) != 2 && length(width(sequence)) != 1) {
-        stop("fas should contains 2 aligned sequences...")
+    if (length(sequence) != 2 || length(unique(width(sequence))) != 1) {
+        stop("fas should contains 2 aligned sequences of equal length...")
     }
     diff <- nucleotide_difference(sequence, reference)
     new("SeqDiff",
@@ -60,7 +60,7 @@ nucleotide_difference_count <- function(x, width=50, keep0=FALSE) {
     n <- max(x$position)
     bin <- rep(seq_len(ceiling(n/width)), each=width)
     position <- c(seq_len(n)[!duplicated(bin)], n)
-    x$bin <- bin[x$pos]
+    x$bin <- bin[x$position]
     y <- x %>% group_by(bin) %>%
         summarize(position=min(position), count = n()) %>%
         select(-bin)

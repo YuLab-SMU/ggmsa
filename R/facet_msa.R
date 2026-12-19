@@ -22,6 +22,10 @@ facet_msa <- function(field) {
 
 facet_data <- function(msaData, field, origin = min(msaData$position)) {
 
+    if (length(field) != 1L || !is.numeric(field) || is.na(field) || field < 1) {
+        stop("`field` must be a single positive number.", call. = FALSE)
+    }
+
     if(origin > 1){
         pos_reset <- msaData$position - origin
         pos_reset[pos_reset == 0] <- 1

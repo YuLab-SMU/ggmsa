@@ -11,34 +11,34 @@
 ##' @keywords tidy_color
 ##' @noRd
 tidy_color <- function(y, consensus, disagreement, ref) {
-    c <- lapply(unique(y$position), function(i) {
-        msa_cloumn <- y[y$position == i, ]
-        if(!is.null(ref)) {
-            if ('label' %in% names(msa_cloumn)) { ##work for ggtreeExtra
-                msa_cloumn <- msa_cloumn[!msa_cloumn$label == ref, ]
-            }else{
-                msa_cloumn <- msa_cloumn[!msa_cloumn$name == ref, ]
-                }
-           
-        }
-        #Get consensus char.
-        cons_char <- consensus[consensus$position == i, "character"] 
-        
-        #Compare the characters of the current position(i) 
-        #to the consensus char.
-        logic <- msa_cloumn$character == cons_char 
-        #Cleaning colors according to the 'logic'.
-        if(cons_char == "X") {
-            msa_cloumn$color <- NA
-        }
-        if(disagreement){
-            msa_cloumn[logic, "color"] <- NA
+    positions <- unique(y$position)
+    if (length(positions) == 0L) {
+        return(NULL)
+    }
+    ## split()+rbind() was only a stable reorder by position; do it in one step
+    idx <- match(y$position, positions)
+    ord <- order(idx, method = "radix")
+    out <- y[ord, , drop = FALSE]
+    cons_char <- as.character(
+        consensus$character[match(positions, consensus$position)])
+    cc <- cons_char[idx[ord]]
+    if (!is.null(ref)) {
+        if ('label' %in% names(out)) { ##work for ggtreeExtra
+            keep <- !(out$label == ref)
         }else{
-            msa_cloumn[!logic, "color"] <- NA
+            keep <- !(out$name == ref)
         }
-        msa_cloumn
-    }) %>% do.call("rbind", .)
-    return(c)
+        out <- out[keep, , drop = FALSE]
+        cc <- cc[keep]
+    }
+    logic <- out$character == cc
+    if (disagreement) {
+        out$color[logic] <- NA
+    }else{
+        out$color[!logic] <- NA
+    }
+    out$color[!is.na(cc) & cc == "X"] <- NA
+    return(out)
 }
 
 ##' calling the consensus sequence.
@@ -66,27 +66,39 @@ get_consensus <- function(tidy, ignore_gaps = FALSE, ref = NULL) {
         return(cons)
     }
     #Iterate through each columns
-    cons <- lapply(unique(tidy$position), function(i) { 
-        msa_cloumn <- tidy[tidy$position == i, ]
-        cons <- data.frame(position = i)
-        if(ignore_gaps) {
-            msa_cloumn <- msa_cloumn[!msa_cloumn$character %in% "-",]
-        }
-        #Gets the highest frequency characters
-        fre <- table(msa_cloumn$character) %>% data.frame
-        max_element <- fre[fre[2] == max(fre[2]),]
-        max_number <-  max_element %>% nrow
-        if(max_number == 1) {
-            cons$character <- max_element[1,1]
-        }else {
-            cons$character <- "X"
-        }
-        cons
-        }) %>% do.call("rbind", .)
-
+    positions <- unique(tidy$position)
+    if (length(positions) == 0L) {
+        cons <- NULL
         cons$name = "Consensus"
-        cons$character <- as.character(cons$character) #debug 'as.character'
+        cons$character <- as.character(character(0))
         return(cons)
+    }
+    ch <- tidy$character
+    if (ignore_gaps) {
+        keep <- !(ch %in% "-")
+        pos <- tidy$position[keep]
+        ch <- ch[keep]
+    } else {
+        pos <- tidy$position
+    }
+    ## one table for all columns: rows keep first-appearance position order
+    tab <- table(factor(pos, levels = positions), ch)
+    nc <- ncol(tab)
+    if (nc == 0L) {
+        character <- rep("X", length(positions))
+    } else {
+        mx <- apply(tab, 1L, max)
+        nties <- rowSums(tab == mx)
+        best <- max.col(tab, ties.method = "first")
+        character <- colnames(tab)[best]
+        character[mx == 0 | nties > 1L] <- "X"
+    }
+    cons <- data.frame(position = positions, character = character,
+                       stringsAsFactors = FALSE)
+
+    cons$name = "Consensus"
+    cons$character <- as.character(cons$character) #debug 'as.character'
+    return(cons)
 }
 
 

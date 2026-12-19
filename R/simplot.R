@@ -53,12 +53,13 @@ simplot <- function(file,
     end <- start + window - 1
     start <- start[end <= w]
     end <- end[end <= w]
+    qchar <- toCharacter(aln[query])
+    pos <- round((start + end)/2)
+    win <- end - start + 1
     res <- lapply(idx, function(i) {
-        x <- toCharacter(aln[i]) == toCharacter(aln[query])
-        pos <- round((start+end)/2)
-        sim <- vapply(seq_along(start), function(j) {
-            mean(x[start[j]:end[j]])
-        }, numeric(1))
+        x <- toCharacter(aln[i]) == qchar
+        cs <- c(0, cumsum(x))
+        sim <- (cs[end + 1] - cs[start]) / win
 
         y <- data.frame(sequence=nn[i], position = pos, similarity = sim)
         if(group) {

@@ -10,8 +10,9 @@
 ##' @param font font families, possible values are 'helvetical', 'mono', and 
 ##' 'DroidSansMono', 'TimesNewRoman', 'AlleleMono'.  Defaults is 'helvetical'. 
 ##' If font = NULL, only plot the background tile.
+##' For large alignments, font = NULL is much faster and produces smaller output.
 ##' @param color a Color scheme. One of 'Clustal', 'Chemistry_AA', 
-##' 'Shapely_AA', 'Zappo_AA', 'Taylor_AA', 'LETTER', 'CN6', 'Chemistry_NT', 
+##' 'Shapely_AA', 'Zappo_AA', 'Taylor_AA', 'LETTER', 'CN6', 'Hydrophobicity', 'Chemistry_NT', 
 ##' 'Shapely_NT', 'Zappo_NT', 'Taylor_NT'. Defaults is 'Chemistry_AA'.
 ##' @param custom_color A data frame with two column called "names" and 
 ##' "color".Customize the color scheme.
@@ -41,9 +42,7 @@
 ##' should be one of input sequences when 'consensus_views' is TRUE.
 ##' @param show.legend logical. Should this layer be included in the legends?
 ##' @return ggplot object
-##' @importFrom tidyr gather
 ##' @importFrom ggplot2 ggplot
-##' @importFrom ggplot2 aes_
 ##' @importFrom ggplot2 theme
 ##' @importFrom ggplot2 theme_minimal
 ##' @importFrom ggplot2 geom_tile

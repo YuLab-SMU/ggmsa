@@ -119,15 +119,44 @@ color_helix <- function(helix_data, color){
       return(data)
 }
 
+map_helix_colors <- function(values, palette) {
+    if (length(values) == 0L) {
+        return(character(0))
+    }
+    rng <- range(values, na.rm = TRUE)
+    if (!all(is.finite(rng))) {
+        return(rep(NA_character_, length(values)))
+    }
+    pal <- palette(100)
+    idx <- if (diff(rng) == 0) {
+        rep(50L, length(values))
+    } else {
+        as.integer(round((values - rng[1L]) / diff(rng) * 99)) + 1L
+    }
+    out <- pal[idx]
+    out[is.na(values)] <- NA_character_
+    return(out)
+}
+
 colorBy_length <- function(helix_data){
-    pal_lenght <- colorRampPalette(brewer.pal(name = "Paired", n = 12))
-    helix_data$col <- nrow(helix_data) %>% pal_lenght()
+    len <- helix_data$length
+    if (is.null(len)) {
+        len <- abs(helix_data[[2L]] - helix_data[[1L]])
+    }
+    helix_data$col <- map_helix_colors(
+        len,
+        function(n) colorRampPalette(brewer.pal(name = "Paired", n = 12))(n))
     return(helix_data)
 }
 
 colorBy_value <- function(helix_data){
-    pal_value <- colorRampPalette(rev(brewer.pal(name = "Blues", n = 4)))
-    helix_data$col <- nrow(helix_data) %>% pal_value()
+    if (!"value" %in% names(helix_data) || all(is.na(helix_data$value))) {
+        stop("color_by = 'value' needs non-missing values in the 'value' column; ",
+             "use color_by = 'length' or a colour instead.", call. = FALSE)
+    }
+    helix_data$col <- map_helix_colors(
+        helix_data$value,
+        function(n) colorRampPalette(rev(brewer.pal(name = "Blues", n = 4)))(n))
     return(helix_data)
 }
 

@@ -25,7 +25,7 @@ geom_seed <- function(seed, star = FALSE) {
 
 
 geom_seed1 <- function(tidyData, seed, star) {
-    get_asteriskScale(tidyData)
+    char_scale_2 <- get_asteriskScale(tidyData)
     tidyData$y <- as.numeric(tidyData$name)
     seq_first <- tidyData[tidyData$y == 1,]
     char <- seq_first$character
@@ -52,7 +52,8 @@ geom_seed1 <- function(tidyData, seed, star) {
 
     if(isTRUE(star)) {
         ly_star <- geom_asterisk(data = starData,
-                                 aes(x = star_x, y = star_y))
+                                 aes(x = star_x, y = star_y),
+                                 char_scale_2 = char_scale_2)
         return(ly_star)
     }
 
@@ -71,6 +72,5 @@ get_asteriskScale <- function(tidyData) {
     char_scale <- diff(range(star$x))/diff(range(star$y))
     char_scale_2 <- char_scale * 3/2 * n/m
 
-    return(options("char_scale_2" = char_scale_2))
-
+    return(char_scale_2)
 }

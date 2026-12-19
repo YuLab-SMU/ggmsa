@@ -88,7 +88,7 @@ ggmsa(protein_sequences, 300, 350, color = "Clustal",
 
 ggmsa predefines several color schemes for rendering MSA 
 are shipped in the package. In the same ways, using 
-`available_msa()` to list color schemes currently available. 
+`available_colors()` to list color schemes currently available. 
 Note that amino acids (protein) and nucleotides (DNA/RNA) have 
 different names.
 

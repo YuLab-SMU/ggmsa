@@ -12,7 +12,7 @@ assign_dms(x, dms)
 \item{dms}{dms data frame}
 }
 \value{
-tree
+data frame with `mutation` and `bind_avg` columns
 }
 \description{
 assign dms value to alignments.
