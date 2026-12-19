@@ -89,11 +89,13 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
 **内置数据**：`inst/extdata/` 10 项 —— 7 个 fasta + `TP53_genes.xlsx` + `GVariation/`、`Rfam/` 两个目录。
 `R/data.R` 只是给它们写文档页（`@docType data` + `NULL`），包里并没有真正的 dataset。
 
-**文档**：`vignettes/ggmsa.Rmd` 刻意保持精简。核心用法（输入类型、基础画图、配色/字体、
+**文档**：`vignettes/ggmsa.qmd` 刻意保持精简，`DESCRIPTION` 用 `VignetteBuilder: quarto`
+（`quarto` 在 Suggests 中，`prettydoc` 已移除）。核心用法（输入类型、基础画图、配色/字体、
 consensus/高亮、标注图层、树+比对、`simplot` 概览）已并入 `treedata-book-2ed` 第 15 章
-（<https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html>），vignette 只做简短索引并链接到书；
+（<https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html>），vignette 用一张表链接到书章各节；
 其余模块（simplot 细节、seqdiff、ggSeqBundle、ggmaf、DMS、祖先序列、gap 拼接、RNA 弧等）在
-vignette 里详细展开。动公共 API 签名时同步 vignette 和书章两处。
+vignette 里详细展开。章节按「范围 → 安装 → 快速上手 → 扩展主图 → 专门图形 → 树相关 → 片段拼接」
+组织。动公共 API 签名时同步 vignette 和书章两处。
 `man/` 下全是 roxygen 产物，不要本地重新生成（§3）。
 
 ### 4.2 模块地图（按调用层次排，不是字母序）

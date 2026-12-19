@@ -1,10 +1,9 @@
-# ggmsa 1.21.0.003
+# ggmsa 1.21.1
 
 + `adjust_ally()` no longer calls the removed ggtree 4.x internal `getSubtree`; it now finds descendant nodes from `tree$data` and uses the node number as the label when an internal node has no label. `reset_pos()` initialises `position` numerically for tibble compatibility (2026-12-20, Sun)
-+ `vignettes/ggmsa.Rmd` was rewritten to link to the book chapter for core features and document the remaining modules in detail; regression tests cover the ancillary tree/gap helpers (2026-12-20, Sun)
-
-# ggmsa 1.21.0.002
-
++ `vignettes/ggmsa.qmd` was rewritten and converted from Rmd to Quarto; it links to the book chapter for core features and documents the remaining modules in detail (2026-12-20, Sun)
++ `DESCRIPTION` title/description and README were updated and the README was reorganised around features, quick start, tree integration, documentation and citation (2026-12-20, Sun)
++ Regression tests cover the ancillary tree/gap helpers (2026-12-20, Sun)
 + `msa_data()` now converts tree data (a `label` column) to `name` and sets the sequence factor before the `font = NULL` early return, so `geom_facet(geom = geom_msa, ..., font = NULL)` and `treeMSA_plot()` work with tree data instead of failing or dropping rows (2026-12-19, Sat)
 + `seqlogo_data()` precomputes glyph templates per character and builds all logo vertices with vectorised arithmetic (10x500 2.31s -> 0.33s, 10x2000 8.76s -> 2.2s, 10x5000 19.4s -> 4.4s) (2026-12-19, Sat)
 + `seqlogo_data()` precomputes glyph templates per character and builds all logo vertices with vectorised arithmetic (10x500 2.31s -> 0.33s, 10x2000 8.76s -> 2.2s, 10x5000 19.4s -> 4.4s) (2026-12-19, Sat)

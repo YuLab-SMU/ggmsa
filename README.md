@@ -1,8 +1,8 @@
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-# ggmsa:a visual exploration tool for multiple sequence alignment and associated data <img src="man/figures/logo.png" height="140" align="right" />
+# ggmsa: Visualizing Multiple Sequence Alignments and Associated Data <img src="man/figures/logo.png" height="140" align="right" />
 
-[![](https://img.shields.io/badge/devel%20version-1.3.2-blue.svg)](https://github.com/YuLab-SMU/ggmsa)
+[![](https://img.shields.io/badge/devel%20version-1.13.1-blue.svg)](https://github.com/YuLab-SMU/ggmsa)
 [![](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![License:
 Artistic-2.0](https://img.shields.io/badge/license-Artistic--2.0-blue.svg)](https://cran.r-project.org/web/licenses/Artistic-2.0)
@@ -11,12 +11,27 @@ Artistic-2.0](https://img.shields.io/badge/license-Artistic--2.0-blue.svg)](http
 <!-- [![CRAN_Download_Badge](https://cranlogs.r-pkg.org/badges/grand-total/ggmsa?color=green)](https://cran.r-project.org/package=ggmsa)-->
 <!-- badges: end -->
 
-`ggmsa` is designed for visualization and annotation of multiple
-sequence alignment. It implements functions to visualize
-publication-quality multiple sequence alignments (protein/DNA/RNA) in R
-extremely simple and powerful.
+`ggmsa` is a visual exploration tool for multiple sequence alignments
+and associated data. It supports DNA, RNA, and protein alignments using
+`ggplot2`, with color schemes, consensus views, position highlighting,
+and annotation layers. Alignments can be combined with phylogenetic
+trees via `ggtree` and with other `ggplot2` panels. Additional features
+include sequence logos, sequence bundles, RNA secondary structure
+diagrams, similarity plots, recombination detection, genome alignments,
+deep mutational scanning plots, and tools for ancestral sequences.
 
-For details, please visit <http://yulab-smu.top/ggmsa/>
+## Features
+
+- Publication-quality MSA plots for DNA, RNA, and protein sequences
+  using `ggplot2`
+- Color schemes, glyph fonts, consensus views, position highlighting,
+  and annotation layers
+- Alignments combined with phylogenetic trees via `ggtree` and with
+  other `ggplot2` panels
+- Sequence logos, RNA secondary structure arcs, and sequence bundles
+- Similarity plots (`simplot()`), recombination detection (`seqdiff()`),
+  genome MAF plots (`ggmaf()`), deep mutational scanning plots, and
+  ancestral-sequence tools
 
 ## :hammer: Installation
 
@@ -38,7 +53,9 @@ if (!requireNamespace("devtools", quietly=TRUE))
 devtools::install_github("YuLab-SMU/ggmsa")
 ```
 
-## :bulb: Quick Example
+## :bulb: Quick start
+
+A basic MSA plot with a sequence logo and a conservation bar:
 
 ``` r
 library(ggmsa)
@@ -48,27 +65,59 @@ ggmsa(protein_sequences, start = 221, end = 280, char_width = 0.5, seq_name = TR
 
 ![](man/figures/REAMED-unnamed-chunk-6-1.png)<!-- -->
 
-## :books: Learn more
+## :link: With a phylogenetic tree
 
-Check out the guides for learning everything there is to know about all
-the different features:
+The alignment order can be matched to tree tips with `treeMSA_plot()`:
 
--   [Getting
-    Started](https://yulab-smu.github.io/ggmsa/articles/ggmsa.html)
--   [Annotations](https://yulab-smu.github.io/ggmsa/articles/guides/Annotations.html)
--   [Color Schemes and Font
-    Families](https://yulab-smu.github.io/ggmsa/articles/guides/Color_schemes_And_Font_Families.html)
--   [Theme](https://yulab-smu.github.io/ggmsa/articles/guides/MSA_theme.html)
--   [Other
-    Modules](https://yulab-smu.github.io/ggmsa/articles/guides/Other_Modules.html)
--   [View
-    Modes](https://yulab-smu.github.io/ggmsa/articles/guides/View_modes.html)
+``` r
+library(ape)
+library(ggtree)
+
+tree <- ape::read.tree(text = "(((t1:1,t2:1)n1:1,t3:1)n2:1,t4:1);")
+tidymsa <- tidy_msa(c(t1 = "ACGTAC", t2 = "ACGTAT",
+                      t3 = "ACGTAG", t4 = "ACGTAA"))
+treeMSA_plot(ggtree(tree), tidymsa,
+             font = "DroidSansMono", color = "Chemistry_AA")
+```
+
+See the [book
+chapter](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html#sec-ggmsa-tree)
+for complete tree-and-alignment examples.
+
+## :books: Documentation
+
+Start with the core workflow, then use the vignette for the remaining
+modules:
+
+- [Book chapter: Visualizing Multiple Sequence Alignments with
+  ggmsa](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html)
+- [Package
+  vignette](https://yulab-smu.github.io/ggmsa/articles/ggmsa.html)
+- [Package website](http://yulab-smu.top/ggmsa/)
+- [Annotations](https://yulab-smu.github.io/ggmsa/articles/guides/Annotations.html)
+- [Color Schemes and Font
+  Families](https://yulab-smu.github.io/ggmsa/articles/guides/Color_schemes_And_Font_Families.html)
+- [Theme](https://yulab-smu.github.io/ggmsa/articles/guides/MSA_theme.html)
+- [Other
+  Modules](https://yulab-smu.github.io/ggmsa/articles/guides/Other_Modules.html)
+- [View
+  Modes](https://yulab-smu.github.io/ggmsa/articles/guides/View_modes.html)
+
+## :pencil: Citation
+
+If you use `ggmsa` in a publication, please cite:
+
+Zhou L, Feng T, Xu S, Gao F, Lam TT, Wang Q, Wu T, Huang H, Zhan L, Li
+L, Guan Y, Dai Z, Yu G. **ggmsa: a visual exploration tool for multiple
+sequence alignment and associated data.** *Briefings in Bioinformatics*
+2022;23(4): bbac222.
+[doi:10.1093/bib/bbac222](https://doi.org/10.1093/bib/bbac222)
 
 ## :runner: Author
 
--   [Guangchuang Yu](https://guangchuangyu.github.io) Professor, PI
--   [Lang Zhou](https://github.com/nyzhoulang) Master’s Student
--   [Shuangbin Xu](https://github.com/xiangpin) PhD Student
+- [Guangchuang Yu](https://guangchuangyu.github.io) Professor, PI
+- [Lang Zhou](https://github.com/nyzhoulang) Master’s Student
+- [Shuangbin Xu](https://github.com/xiangpin) PhD Student
 
 **YuLab** <https://yulab-smu.top/>
 
