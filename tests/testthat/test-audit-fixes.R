@@ -96,3 +96,14 @@ test_that("tidy_color with ref compares each position against the reference", {
     expect_true(is.na(c2))
     expect_true(all(is.na(tc$color[tc$position == 1])))
 })
+
+test_that("msa_data() adapts tree label data before the font = NULL return", {
+    d <- data.frame(label = c("a", "a", "b", "b"), y = c(1, 1, 2, 2),
+                    position = c(1, 2, 1, 2), character = c("A", "C", "A", "C"),
+                    stringsAsFactors = FALSE)
+    m <- msa_data(d, font = NULL, color = "Chemistry_NT")
+    expect_true("name" %in% names(m))
+    expect_true(is.factor(m$name))
+    expect_identical(levels(m$name), c("a", "b"))
+    expect_identical(as.numeric(m$name), c(1, 1, 2, 2))
+})

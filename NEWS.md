@@ -1,5 +1,7 @@
-# ggmsa 1.21.0.001
+# ggmsa 1.21.0.002
 
++ `msa_data()` now converts tree data (a `label` column) to `name` and sets the sequence factor before the `font = NULL` early return, so `geom_facet(geom = geom_msa, ..., font = NULL)` and `treeMSA_plot()` work with tree data instead of failing or dropping rows (2026-12-19, Sat)
++ `seqlogo_data()` precomputes glyph templates per character and builds all logo vertices with vectorised arithmetic (10x500 2.31s -> 0.33s, 10x2000 8.76s -> 2.2s, 10x5000 19.4s -> 4.4s) (2026-12-19, Sat)
 + `seqlogo_data()` precomputes glyph templates per character and builds all logo vertices with vectorised arithmetic (10x500 2.31s -> 0.33s, 10x2000 8.76s -> 2.2s, 10x5000 19.4s -> 4.4s) (2026-12-19, Sat)
 + `color_visibility()` (`by_conservation = TRUE`) caches one colour ramp per unique colour instead of rebuilding a 100-step ramp for every cell (30x5000: ~203s -> ~0.24s) (2026-12-19, Sat)
 + `bar_data()`, `get_consensus()` and `tidy_color()` compute per-position frequencies with one `table()` and reorder/colour by `match()`/`order()` instead of split+loop (30x5000: 1.5-2.4s -> 0.11-0.17s) (2026-12-19, Sat)

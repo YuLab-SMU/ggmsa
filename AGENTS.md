@@ -258,6 +258,9 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
   bar 的数据列 `pos` 改名 `position`。
 - 回归测试：`test-custom_color.R`、`test-legend.R`、`test-position-highlight.R`、
   `test-tile-granularity.R`、`test-msa-bar-composition.R`。
+- **2026-12-19 树数据兼容修复**（`1.21.0.002`）：`msa_data()` 把 `label -> name` 与 `name` factor 适配移到
+  `font = NULL` 提前 return 之前，修复 `geom_facet(geom = geom_msa, ..., font = NULL)` / `treeMSA_plot()`
+  （默认 `font = NULL`）在树数据上报错或丢行；回归测试 `test-audit-fixes.R`。
 - **2026-12-19 审计修复**（`1.21.0.001`）：`by_conservation` 可与 `consensus_views` 组合且色值按
   `position` 对齐（旧实现按列位置 merge，行序错位并在 consensus 分支笛卡尔积崩溃）；
   `tidy_msa()`/`geom_msa()`/`facet_msa()` 增加输入校验（空输入、不等长、`start > end`、未知 font、

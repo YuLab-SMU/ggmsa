@@ -55,6 +55,15 @@ msa_data <- function(tidymsa, font = "helvetical",
     }
     y <- tidymsa
 
+    ## To adapt to tree data
+    if (!'name' %in% names(y) & !consensus_views) {
+        if ('label' %in% names(y)) {
+            names(y)[names(y) == 'label'] <- "name"
+        }else {
+            stop("unknown sequence name...")
+        }
+    }
+
     ## add color
     if (color == "Clustal"){
         y <- color_Clustal(y)
@@ -87,6 +96,14 @@ msa_data <- function(tidymsa, font = "helvetical",
     }
 
 
+    if(!is.factor(y$name) & !consensus_views){
+        lev <- unique(data.frame(y[,c("name","y")]))
+
+        # y is the order of the nodes in the tree
+        lev <- lev[order(lev$y), "name"]
+        y$name <- factor(y$name, levels = lev)
+    }
+
     if (is.null(font)) {
         return(y)
     }
@@ -102,22 +119,7 @@ msa_data <- function(tidymsa, font = "helvetical",
     #debug using'as.character()'
     data_sp <- font_f[as.character(unique(y$character))]
 
-    ## To adapt to tree data
-    if (!'name' %in% names(y) & !consensus_views) {
-        if ('label' %in% names(y)) {
-            names(y)[names(y) == 'label'] <- "name"
-        }else {
-            stop("unknown sequence name...")
-        }
-    }
-
-    if(!is.factor(y$name) & !consensus_views){
-        lev <- unique(data.frame(y[,c("name","y")]))
-        
-        # y is the order of the nodes in the tree
-        lev <- lev[order(lev$y), "name"] 
-        y$name <- factor(y$name, levels = lev)
-    } else if(consensus_views) {
+    if(consensus_views) {
         y$name <- order_name(y$name, 
                              consensus_views = consensus_views, 
                              ref = ref)
