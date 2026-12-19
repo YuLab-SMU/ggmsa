@@ -35,7 +35,8 @@ nucleotide sequences or AA sequences.}
 
 \item{font}{font families, possible values are 'helvetical', 'mono', and 
 'DroidSansMono', 'TimesNewRoman', 'AlleleMono'.  Defaults is 'helvetical'. 
-If font = NULL, only plot the background tile. For large alignments, font = NULL is much faster and produces smaller output.}
+If font = NULL, only plot the background tile.
+For large alignments, font = NULL is much faster and produces smaller output.}
 
 \item{color}{a Color scheme. One of 'Clustal', 'Chemistry_AA', 
 'Shapely_AA', 'Zappo_AA', 'Taylor_AA', 'LETTER', 'CN6', 'Hydrophobicity', 'Chemistry_NT', 

@@ -33,7 +33,8 @@ geom_msa(
 
 \item{font}{font families, possible values are 'helvetical', 'mono', 
 and 'DroidSansMono', 'TimesNewRoman', 'AlleleMono'. Defaults is 'helvetical'.
-If font = NULL, only plot the background tile. For large alignments, font = NULL is much faster and produces smaller output.}
+If font = NULL, only plot the background tile.
+For large alignments, font = NULL is much faster and produces smaller output.}
 
 \item{mapping}{aes mapping}
 
