@@ -1,3 +1,8 @@
+# ggmsa 1.21.0.003
+
++ `adjust_ally()` no longer calls the removed ggtree 4.x internal `getSubtree`; it now finds descendant nodes from `tree$data` and uses the node number as the label when an internal node has no label. `reset_pos()` initialises `position` numerically for tibble compatibility (2026-12-20, Sun)
++ `vignettes/ggmsa.Rmd` was rewritten to link to the book chapter for core features and document the remaining modules in detail; regression tests cover the ancillary tree/gap helpers (2026-12-20, Sun)
+
 # ggmsa 1.21.0.002
 
 + `msa_data()` now converts tree data (a `label` column) to `name` and sets the sequence factor before the `font = NULL` early return, so `geom_facet(geom = geom_msa, ..., font = NULL)` and `treeMSA_plot()` work with tree data instead of failing or dropping rows (2026-12-19, Sat)

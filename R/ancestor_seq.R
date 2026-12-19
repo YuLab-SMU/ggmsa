@@ -77,30 +77,35 @@ treeMSA_plot <- function(p_tree,
 ##' @author Lang Zhou
 
 adjust_ally <- function(tree, node, sub = FALSE, seq_colname = "mol_seq") {
-  getSubtree <- getFromNamespace("getSubtree", "ggtree")
-  
+  get_subtree <- function(tree, node) {
+    d <- tree$data
+    keep <- node
+    frontier <- node
+    while (length(frontier)) {
+      kids <- d$node[d$parent %in% frontier]
+      kids <- setdiff(kids, keep)
+      keep <- c(keep, kids)
+      frontier <- kids
+    }
+    d[d$node %in% keep, , drop = FALSE]
+  }
   if(node == "all"){
     d <- tree$data
     ancestor_n <- d[!d$isTip & !is.na(d[,seq_colname][[1]]),"node"][[1]]
   }else {
-    
     if(sub){
       ancestor_n <- lapply(node, function(i) {
-        sub_tree <- getSubtree(tree,node = i)
+        sub_tree <- get_subtree(tree, node = i)
         sub_ancestor <- sub_tree[!sub_tree$isTip,]
-        ancestor_n <- sub_ancestor$node
-        return(ancestor_n)
+        sub_ancestor$node
       })%>% unlist %>% unique
     }else {
       ancestor_n <- node
     }
-    
   }
-  
   for (i in ancestor_n) {
     tree <- adjust_treey(tree = tree, node = i)
   }
-  
   tree$data$node_color <- "black"
   tree$data[tree$data$node %in% ancestor_n,"node_color"] <- "red"
   tree <- tree + geom_tiplab(aes(color = I(node_color)), offset = 0.002)
@@ -126,21 +131,15 @@ extract_seq <- function(tree_adjust, seq_colname = "mol_seq") {
 
 adjust_treey <- function(tree, node) {
   tree$data$isTip[tree$data$node == node] <- TRUE
-  tree$data$label[tree$data$node == node] <- 
-    tree$data$name[tree$data$node == node]
-  
+  lab <- tree$data$label[tree$data$node == node]
+  if (length(lab) == 0L || is.na(lab) || !nzchar(lab)) {
+    lab <- as.character(node)
+  }
+  tree$data$label[tree$data$node == node] <- lab
   y_ancenstor <- tree$data$y[tree$data$node == node]
-  tree$data$y[tree$data$y > y_ancenstor] <- 
+  tree$data$y[tree$data$y > y_ancenstor] <-
     tree$data$y[tree$data$y > y_ancenstor] + 1
-  tree$data$y[tree$data$node == node] <- 
+  tree$data$y[tree$data$node == node] <-
     tree$data$y[tree$data$node == node] %>% ceiling
   return(tree)
 }
-
-
-
-
-
-
-
-

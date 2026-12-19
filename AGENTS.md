@@ -89,8 +89,11 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
 **内置数据**：`inst/extdata/` 10 项 —— 7 个 fasta + `TP53_genes.xlsx` + `GVariation/`、`Rfam/` 两个目录。
 `R/data.R` 只是给它们写文档页（`@docType data` + `NULL`），包里并没有真正的 dataset。
 
-**文档**：`vignettes/ggmsa.Rmd`（"ggmsa-Getting Started"）按"装包 → 导入 → 基础画法 → 标注 →
-组合"的顺序覆盖了上面几乎所有能力，是公共 API 最大的隐性消费者，动签名记得同步它。
+**文档**：`vignettes/ggmsa.Rmd` 刻意保持精简。核心用法（输入类型、基础画图、配色/字体、
+consensus/高亮、标注图层、树+比对、`simplot` 概览）已并入 `treedata-book-2ed` 第 15 章
+（<https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html>），vignette 只做简短索引并链接到书；
+其余模块（simplot 细节、seqdiff、ggSeqBundle、ggmaf、DMS、祖先序列、gap 拼接、RNA 弧等）在
+vignette 里详细展开。动公共 API 签名时同步 vignette 和书章两处。
 `man/` 下全是 roxygen 产物，不要本地重新生成（§3）。
 
 ### 4.2 模块地图（按调用层次排，不是字母序）
@@ -258,6 +261,10 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
   bar 的数据列 `pos` 改名 `position`。
 - 回归测试：`test-custom_color.R`、`test-legend.R`、`test-position-highlight.R`、
   `test-tile-granularity.R`、`test-msa-bar-composition.R`。
+- **2026-12-19 辅助模块兼容修复**：`adjust_ally()` 不再调用 ggtree 4.x 已移除的
+  `getFromNamespace("getSubtree", "ggtree")`，改为按 `tree$data` 的 node/parent 自行收集子树；
+  `adjust_treey()` 在同一单元格无 label 时用 node 号作展示名；`reset_pos()` 用数值初始化
+  `position` 以兼容 tibble 严格类型。回归测试 `test-ancillary-modules.R`。
 - **2026-12-19 树数据兼容修复**（`1.21.0.002`）：`msa_data()` 把 `label -> name` 与 `name` factor 适配移到
   `font = NULL` 提前 return 之前，修复 `geom_facet(geom = geom_msa, ..., font = NULL)` / `treeMSA_plot()`
   （默认 `font = NULL`）在树数据上报错或丢行；回归测试 `test-audit-fixes.R`。

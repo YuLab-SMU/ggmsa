@@ -87,16 +87,15 @@ tidy_hdata <- function(gap, inter, previous_seq,subsequent_seq) {
 ##' @author Lang Zhou
 reset_pos <- function(seq_df) {
     names(seq_df)[2] <- "pos_previous"
-    seq_df$position <- ""
-    
-    for(i in unique(seq_df$pos_previous)%>% seq) {
-        uni <- unique(seq_df$pos_previous)
-        seq_df[seq_df$pos_previous == uni[i],"position"] <- i
+    seq_df$position <- 0
+
+    uni <- unique(seq_df$pos_previous)
+    for(i in seq_along(uni)) {
+        seq_df[seq_df$pos_previous == uni[i], "position"] <- i
     }
-    
+
     seq_df$position <- as.numeric(seq_df$position)
     return(seq_df)
-    
 }
 
 ##' reset hdata data position

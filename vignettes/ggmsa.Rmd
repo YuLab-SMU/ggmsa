@@ -1,9 +1,9 @@
 ---
-title: "ggmsa-Getting Started"
+title: "ggmsa: Visualizing Multiple Sequence Alignments"
 author: "GuangChuang Yu and Lang Zhou"
 output:
   prettydoc::html_pretty:
-    toc: false
+    toc: true
     theme: cayman
     highlight: github
   pdf_document:
@@ -16,154 +16,328 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
+```{r include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>"
+  comment = "#>",
+  warning = FALSE,
+  message = FALSE
 )
 
-# Packages -------------------------------------------------------------------
 library(ggmsa)
 library(ggplot2)
-library(yulab.utils)
+library(Biostrings)
 ```
 
+# Installation
 
-#  Install package
 ```{r eval = FALSE}
 if (!require("BiocManager"))
     install.packages("BiocManager")
 BiocManager::install("ggmsa")
 ```
 
-#  Introduction
+# Introduction
 
-ggmsa is a package designed to plot multiple sequence alignments.
+`ggmsa` is a package for visualizing multiple sequence alignments (MSAs) of
+proteins, DNA and RNA. It produces publication-quality plots using the
+`ggplot2` grammar of graphics and supports color schemes, glyph fonts,
+consensus views, and annotation layers that can be combined with trees and
+other data.
 
-This package implements functions to visualize publication-quality 
-multiple sequence alignments (protein/DNA/RNA) in R extremely 
-simple and powerful. It uses module design to annotate sequence 
-alignments and allows to accept other data sets for diagrams combination.
+The core functionality is documented in the book *Data Integration,
+Manipulation and Visualization of Phylogenetic Trees* (2nd edition), chapter
+[Visualizing Multiple Sequence Alignments with ggmsa](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html).
+This vignette gives a short overview of that material with links to the book,
+and then documents the remaining functions in detail.
 
-In this tutorial, we’ll work through the basics of using ggmsa.
+# Quick start
 
-```{r results="hide", message=FALSE, warning=FALSE}
-library(ggmsa)
+```{r fig.height = 2.5, fig.width = 10}
+protein_sequences <- system.file("extdata", "sample.fasta", package = "ggmsa")
+ggmsa(protein_sequences, start = 300, end = 350, color = "Clustal",
+      font = "DroidSansMono", char_width = 0.5, seq_name = TRUE)
 ```
 
+`ggmsa()` accepts a FASTA file or an alignment object such as a
+`DNAStringSet`, `RNAStringSet`, `AAStringSet`, `BStringSet`, `DNAbin` or
+`AAbin` object. `available_msa()` lists the supported input classes.
 
-```{r echo=FALSE, out.width='50%'}
-knitr::include_graphics("man/figures/workflow.png")
+# Core features covered in the book
+
+The book chapter covers the following topics and provides figures and
+examples for each of them:
+
+- **Getting started**: input types, `ggmsa()` arguments (`start`, `end`,
+  `char_width`, `seq_name`) and the `font = NULL` tile-only mode.
+  See [Getting started](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html#sec-ggmsa-getting-started).
+- **Color schemes, fonts and conservation**: `available_colors()`,
+  `available_fonts()`, `custom_color`, and `by_conservation = TRUE`.
+  See [Color schemes, fonts, and conservation](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html#sec-ggmsa-colors).
+- **Consensus views and highlighting**: `consensus_views`, `ref`,
+  `use_dot`, `disagreement`, `ignore_gaps`, and `position_highlight`.
+  See [Consensus views and position highlighting](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html#sec-ggmsa-views).
+- **Annotation layers**: `geom_seqlogo()`, `geom_msaBar()`, `geom_GC()`,
+  `geom_seed()`, `geom_helix()` and `facet_msa()`.
+  See [Annotation layers](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html#sec-ggmsa-layers).
+- **Tree and alignment**: combining a tree with an MSA using
+  `treeMSA_plot()` or `geom_facet(geom = geom_msa, ...)`.
+  See [Combining a tree and an alignment](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html#sec-ggmsa-tree).
+- **Other sequence graphics**: an overview of `simplot()`, `seqdiff()`,
+  `ggSeqBundle()`, `ggmaf()` and related functions.
+  See [Other sequence graphics](https://yulab-smu.top/treedata-book-2ed/15_ggmsa.html#sec-ggmsa-other).
+
+# Additional details
+
+## Custom color schemes
+
+A custom color scheme is a data frame with a `names` column (the residue
+characters) and a `color` column. `available_colors()` and
+`available_fonts()` list the built-in schemes and fonts.
+
+```{r fig.height = 2.5, fig.width = 10}
+nt_sequences <- system.file("extdata", "LeaderRepeat_All.fa",
+                            package = "ggmsa")
+custom_color <- data.frame(
+  names = c("A", "C", "G", "T", "-"),
+  color = c("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "grey80")
+)
+ggmsa(nt_sequences, start = 1, end = 40, font = NULL,
+      custom_color = custom_color)
 ```
 
+A residue character that is not listed in `names` receives no color (`NA`).
+The color column can also be named `colors`, `colours`, `color`, `colour`
+or `col` (matched exactly; the first match in that order is used when
+several are present).
 
-#  Importing MSA data
+## Manual plot construction
 
-We’ll start by importing some example data to use throughout this 
-tutorial. Expect FASTA files, some of the objects in R can also 
-as input. `available_msa()` can be used to list MSA objects 
-currently available.
+`ggmsa()` is a convenience wrapper around `tidy_msa()`, `geom_msa()` and
+`theme_msa()`. Calling these functions directly is useful when combining the
+MSA panel with other `ggplot2` layers or plots.
 
-```{r warning=FALSE}
- available_msa()
-
- protein_sequences <- system.file("extdata", "sample.fasta", 
-                                  package = "ggmsa")
- miRNA_sequences <- system.file("extdata", "seedSample.fa", 
-                                package = "ggmsa")
- nt_sequences <- system.file("extdata", "LeaderRepeat_All.fa", 
-                             package = "ggmsa")
- 
+```{r fig.height = 2.5, fig.width = 10}
+msa_data <- tidy_msa(protein_sequences, start = 300, end = 340)
+ggplot() +
+  geom_msa(msa_data, font = "DroidSansMono", color = "Chemistry_AA") +
+  theme_msa()
 ```
 
-# Basic use: MSA Visualization
+`geom_msa()` additionally accepts the `dms`, `position_color`, `mapping` and
+`position` arguments that are not exposed by `ggmsa()`. The `dms` argument is
+described in the [Deep mutational scanning data](#sec-dms) section below.
 
-The most simple code to use ggmsa:
-```{r fig.height = 2, fig.width = 10, warning=FALSE}
-ggmsa(protein_sequences, 300, 350, color = "Clustal", 
-      font = "DroidSansMono", char_width = 0.5, seq_name = TRUE )
+## Standalone sequence logos and RNA secondary structure
+
+`seqlogo()` draws a sequence logo independently of an alignment plot.
+
+```{r fig.height = 2.5, fig.width = 9}
+seqlogo(protein_sequences, start = 221, end = 280, color = "Chemistry_AA")
 ```
 
-##  Color Schemes
+`readSSfile()` reads RNA secondary structure files in "Helix", "Connect",
+"Vienna" or "Bpseq" format. `gghelix()` plots the structure as an arc diagram,
+and `geom_helix()` adds the arcs to an alignment plot. The `color_by` argument
+accepts `"length"` or `"value"`, and `overlap = TRUE` takes a named list of
+`known` and `predicted` structures to compare them.
 
-ggmsa predefines several color schemes for rendering MSA 
-are shipped in the package. In the same ways, using 
-`available_colors()` to list color schemes currently available. 
-Note that amino acids (protein) and nucleotides (DNA/RNA) have 
-different names.
-
-```{r warning=FALSE}
-available_colors()
+```{r fig.height = 4, fig.width = 8}
+RF03120_fas <- system.file("extdata", "Rfam", "RF03120.fasta",
+                           package = "ggmsa")
+RF03120_ss <- system.file("extdata", "Rfam", "RF03120_SS.txt",
+                          package = "ggmsa")
+helix_data <- readSSfile(RF03120_ss, type = "Vienna")
+ggmsa(RF03120_fas, font = NULL, border = NA, color = "Chemistry_NT",
+      seq_name = FALSE) +
+  geom_helix(helix_data)
 ```
 
-```{r echo=FALSE, out.width = '50%'}
-knitr::include_graphics("man/figures/schemes.png")
+# Other modules
+
+## Sequence similarity plots: simplot() {#sec-simplot}
+
+`simplot()` plots the similarity of each sequence to a query sequence in
+sliding windows along the alignment. The window size and step are controlled
+by `window` (default 200) and `step` (default 20). `smooth = TRUE` adds a
+smoothed spline (with parameters passed through `smooth_params`). For grouped
+sequences, use `group = TRUE`, `id` and `sep` to extract the group label by
+splitting sequence names, and `sd = TRUE` to add confidence bands.
+
+```{r fig.height = 3.5, fig.width = 9}
+simplot_fas <- system.file("extdata/GVariation/sample_alignment.fa",
+                           package = "ggmsa")
+simplot(simplot_fas, "CF_YL21")
 ```
 
-##  Font
-
-Several predefined fonts are shipped ggmsa. 
-Users can use `available_fonts()` to list the font currently available.
-
-```{r warning=FALSE}
-available_fonts()
+```{r fig.height = 3.5, fig.width = 9}
+dna <- readDNAStringSet(simplot_fas)
+names(dna) <- c("group1_Mont", "group1_CF_YL21", "group2_Oz", "group2_Wilga5")
+grouped_fas <- tempfile(fileext = ".fa")
+writeXStringSet(dna, grouped_fas)
+simplot(grouped_fas, "group1_CF_YL21", window = 200, step = 20,
+        group = TRUE, id = 1, sep = "_", sd = TRUE)
 ```
 
-#  MSA Annotation
+## Recombination detection with seqdiff() {#sec-seqdiff}
 
-ggmsa supports annotations for MSA. Similar to the ggplot2, 
-it implements annotations by `geom` and users can perform 
-annotation with `+` , like this: `ggmsa() + geom_*()`. 
-Automatically generated annotations that containing colored
-labels and symbols are overlaid on MSAs to indicate 
-potentially conserved or divergent regions.
+`seqdiff()` compares two aligned sequences of equal length. The `fasta`
+argument can be a FASTA file containing exactly two aligned sequences, and
+`reference` (1 or 2) selects which sequence is used as the reference. It
+returns a `SeqDiff` S4 object; `show()` summarizes the number and type of
+differences, `diff()` returns the position and difference columns, and
+`plot()` displays the differences along the alignment.
 
-For example, visualizing multiple sequence alignment
-with **sequence logo** and **bar chart**:
-
-```{r fig.height = 2.5, fig.width = 11, warning = FALSE, message = FALSE}
-ggmsa(protein_sequences, 221, 280, seq_name = TRUE, char_width = 0.5) + 
-  geom_seqlogo(color = "Chemistry_AA") + geom_msaBar()
+```{r fig.height = 3.5, fig.width = 8}
+fas_files <- list.files(system.file("extdata", "GVariation", package = "ggmsa"),
+                        pattern = "\\.fas$", full.names = TRUE)
+x <- seqdiff(fas_files[1], reference = 1)
+x
+plot(x)
+diff(x)
 ```
 
+## Sequence bundles: ggSeqBundle()
 
-This table shows the annnotation layers supported by ggmsa as following:
+`ggSeqBundle()` draws a sequence bundle plot for one or more alignments.
+Multiple alignments can be supplied as a vector of file paths; their colors
+are controlled by `bundle_color`, with one color per alignment. Bundle
+appearance is controlled by `line_width`, `line_thickness`, `line_high`,
+`spline_shape`, `size` and `alpha`, and the y-axis residue order can be
+reassigned through `lev_molecule`.
 
-```{r  echo=FALSE, results='asis', warning=FALSE, message=FALSE}  
-library(kableExtra)
-x <- "geom_seqlogo()\tgeometric layer\tautomatically generated sequence logos for a MSA\n
-geom_GC()\tannotation module\tshows GC content with bubble chart\n
-geom_seed()\tannotation module\thighlights seed region on miRNA sequences\n
-geom_msaBar()\tannotation module\tshows sequences conservation by a bar chart\n
-geom_helix()\tannotation module\tdepicts RNA secondary structure as arc diagrams(need extra data)\n
- "
-
-xx <- strsplit(x, "\n\n")[[1]]
-y <- strsplit(xx, "\t") %>% do.call("rbind", .)
-y <- as.data.frame(y, stringsAsFactors = FALSE)
-
-colnames(y) <- c("Annotation modules", "Type", "Description")
-
-knitr::kable(y, align = "l", booktabs = TRUE, escape = TRUE) %>% 
-    kable_styling(latex_options = c("striped", "hold_position", "scale_down"))
-  
+```{r fig.height = 4, fig.width = 9}
+akl_negative <- system.file("extdata", "Gram-negative_AKL.fasta",
+                            package = "ggmsa")
+akl_positive <- system.file("extdata", "Gram-positive_AKL.fasta",
+                            package = "ggmsa")
+ggSeqBundle(c(akl_negative, akl_positive),
+            bundle_color = c("#2ba0f5", "#424242"))
 ```
 
-# Learn more
+## Genome alignments: ggmaf() {#sec-ggmaf}
 
-Check out the guides for learning everything there is to know about all the different features:
+`read_maf()` reads a multiple alignment format (MAF) file, in which blocks
+are separated by blank lines and each block contains `s` lines. `tidy_maf_df()`
+adds the reference coordinates, block numbers and a y ordering that places the
+reference sequence first in each block. `ggmaf()` then draws a genomic
+location panel above the alignment panel. Use `block_start` and `block_end`
+to select blocks, and `facet_field` to facet the plot.
 
-- [Getting Started](https://yulab-smu.top/ggmsa/articles/ggmsa.html)
-- [Annotations](https://yulab-smu.top/ggmsa/articles/Annotations.html)
-- [Color Schemes and Font Families](https://yulab-smu.top/ggmsa/articles/Color_schemes_And_Font_Families.html)
-- [Theme](https://yulab-smu.top/ggmsa/articles/guides/MSA_theme.html)
-- [Other Modules](https://yulab-smu.top/ggmsa/articles/Other_Modules.html)
-- [View Modes](https://yulab-smu.top/ggmsa/articles/View_modes.html)
+```{r fig.height = 4, fig.width = 8}
+maf_file <- tempfile(fileext = ".maf")
+writeLines(c(
+  "##maf version=1",
+  "a score=1",
+  "s ref.chr1 1 10 + 100 ACTGACTGAC",
+  "s sample1.chr1 1 10 + 100 ACTGACTGAT",
+  "",
+  "a score=1",
+  "s ref.chr1 11 10 + 100 CGTACGTACG",
+  "s sample1.chr1 11 10 + 100 CGTACGTACA",
+  ""
+), maf_file)
+maf_df <- read_maf(maf_file)
+maf_tidy <- tidy_maf_df(maf_df, ref = "ref.chr1")
+ggmaf(maf_tidy, ref = "ref.chr1", block_start = 1, block_end = 2)
+```
 
+## Deep mutational scanning data: assign_dms() {#sec-dms}
 
+`assign_dms()` attaches deep mutational scanning (DMS) measurements to a tidy
+alignment. The `dms` data frame must contain the columns `site_RBD`,
+`wildtype`, `mutation_RBD` and `bind_avg`; `mutation_RBD` is a string such as
+`"A10C"` (wild-type residue, position, mutant residue). Mutations that are not
+present in the alignment are kept as `NA`. The resulting data frame can be
+plotted with `geom_msa(..., dms = TRUE)`, which maps `bind_avg` to the fill
+scale; `dms = TRUE` requires the `bind_avg` column and reports an error when
+it is missing.
 
-#  Session Info
+```{r fig.height = 2.5, fig.width = 8}
+tidy_site <- tidy_msa(protein_sequences, start = 10, end = 10)
+chars <- sort(unique(tidy_site$character))
+dms <- data.frame(
+  site_RBD = 10,
+  wildtype = "A",
+  mutation_RBD = paste0("A10", chars),
+  bind_avg = seq_along(chars)
+)
+dms_data <- assign_dms(tidy_site, dms)
+ggplot() + geom_msa(dms_data, dms = TRUE) + theme_msa()
+```
+
+## Ancestral sequences on trees: treeMSA_plot() {#sec-ancestral}
+
+`treeMSA_plot()` can display sequences stored in the tree data, including
+ancestral sequences at internal nodes. The sequence column is given by
+`seq_colname` (default `"mol_seq"`) and must contain aligned sequences of
+equal length. Set `ancestral_node = "all"` to show all internal nodes with a
+non-missing sequence, or pass one or more internal node numbers. With
+`sub = TRUE`, the internal descendants of the selected node are also shown.
+`adjust_ally()` moves the selected ancestor node to its own tip row and
+`extract_seq()` extracts the resulting alignment data.
+
+```{r fig.height = 4.5, fig.width = 8}
+library(ape)
+library(ggtree)
+
+tree <- read.tree(text = "(((t1:1,t2:1)n1:1,t3:1)n2:1,t4:1);")
+p <- ggtree(tree)
+seqs <- c(t1 = "ACGTAC", t2 = "ACGTAT", t3 = "ACGTAG", t4 = "ACGTAA")
+p$data$mol_seq <- NA_character_
+p$data$mol_seq[p$data$isTip] <-
+  seqs[match(p$data$label[p$data$isTip], names(seqs))]
+p$data$mol_seq[p$data$node == 5] <- "ACGTAA"
+
+treeMSA_plot(p, NULL, ancestral_node = "all",
+             seq_colname = "mol_seq", font = NULL)
+```
+
+The same alignment can be extracted without plotting:
+
+```{r eval = FALSE}
+p_adjusted <- adjust_ally(p, node = "all", seq_colname = "mol_seq")
+extract_seq(p_adjusted, seq_colname = "mol_seq")
+```
+
+## Splicing alignments and interaction arcs
+
+`merge_seq()`, `reset_pos()`, `tidy_hdata()` and `simplify_hdata()` help
+combine two alignments that are separated by a gap (for example, two domains
+of a protein) and map residue-residue interactions onto the combined
+alignment.
+
+- `merge_seq(previous_seq, gap, subsequent_seq)` joins two tidy alignments
+  with `gap` gap positions (`"-"`). Sequences are paired by factor level
+  order, so both alignments must contain the same number of sequences in the
+  corresponding order. `adjust_name = FALSE` keeps the original sequence
+  names instead of creating `"-"`-joined names.
+- `reset_pos()` replaces the original position column (column 2) with a
+  `pos_previous` column and assigns sequential `position` values to the
+  merged data frame.
+- `tidy_hdata()` converts interaction positions (`Res.no.1` in the previous
+  alignment and `Res.no..2` in the subsequent alignment) into helix/arc data
+  after the gap.
+- `simplify_hdata()` maps the helix data positions to the positions of the
+  reset alignment.
+
+```{r}
+previous_seq <- tidy_msa(c(a = "ACGT", b = "ACGT"))
+subsequent_seq <- tidy_msa(c(c = "TTTT", d = "TTTT"))
+
+merged <- merge_seq(previous_seq, gap = 3,
+                    subsequent_seq = subsequent_seq)
+sim_msa <- reset_pos(merged)
+
+inter <- data.frame(Res.no.1 = 1, Res.no..2 = 1)
+hdata <- tidy_hdata(gap = 3, inter = inter,
+                    previous_seq = previous_seq,
+                    subsequent_seq = subsequent_seq)
+simplify_hdata(hdata, sim_msa)
+```
+
+# Session Info
+
 ```{r echo = FALSE}
 sessionInfo()
 ```
-
