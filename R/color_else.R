@@ -50,3 +50,52 @@ normalize_custom_color <- function(custom_color) {
         stringsAsFactors = FALSE
     )
 }
+
+
+##' Relative luminance of an sRGB colour (WCAG).
+##'
+##' @noRd
+.relative_luminance <- function(col) {
+    rgb <- grDevices::col2rgb(col) / 255
+    lin <- ifelse(rgb <= 0.04045,
+                  rgb / 12.92,
+                  ((rgb + 0.055) / 1.055)^2.4)
+    sum(lin * c(0.2126, 0.7152, 0.0722))
+}
+
+##' Contrast ratio between two relative luminances (WCAG).
+##'
+##' @noRd
+.contrast_ratio <- function(x, y) {
+    (max(x, y) + 0.05) / (min(x, y) + 0.05)
+}
+
+##' Choose a foreground colour for each background colour using WCAG contrast.
+##'
+##' @noRd
+.font_color_for_background <- function(bg, color1 = "#000000",
+                                       color2 = "#FFFFFF",
+                                       default = "#333333") {
+    bg <- as.character(bg)
+    out <- rep(default, length(bg))
+    ok <- !is.na(bg) & nzchar(bg)
+    if (!any(ok)) {
+        return(out)
+    }
+
+    l1 <- .relative_luminance(color1)
+    l2 <- .relative_luminance(color2)
+    for (col in unique(bg[ok])) {
+        lb <- tryCatch(.relative_luminance(col), error = function(e) NA_real_)
+        if (is.na(lb)) {
+            next
+        }
+        idx <- ok & bg == col
+        out[idx] <- if (.contrast_ratio(lb, l1) >= .contrast_ratio(lb, l2)) {
+            color1
+        } else {
+            color2
+        }
+    }
+    out
+}

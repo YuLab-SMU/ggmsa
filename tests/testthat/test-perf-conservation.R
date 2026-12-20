@@ -24,6 +24,11 @@ norm_df <- function(d) {
     d
 }
 
+norm_df_no_font <- function(d) {
+    d$font_color <- NULL
+    norm_df(d)
+}
+
 msa_file <- system.file("extdata", "sample.fasta", package = "ggmsa")
 
 test_that("color_visibility matches the original per-row algorithm", {
@@ -64,8 +69,8 @@ test_that("by_conservation output is identical to the stored golden", {
                    by_conservation = TRUE)
     m2 <- msa_data(y, font = "helvetical", color = "Chemistry_AA",
                    consensus_views = TRUE, by_conservation = TRUE)
-    expect_identical(norm_df(m1), norm_df(g$m_bycons))
-    expect_identical(norm_df(m2), norm_df(g$m_cons_bycons))
+    expect_identical(norm_df_no_font(m1), norm_df_no_font(g$m_bycons))
+    expect_identical(norm_df_no_font(m2), norm_df_no_font(g$m_cons_bycons))
 })
 
 test_that("color ramps are built once per colour, not once per row", {

@@ -77,6 +77,11 @@ when several are present. Residues absent from `names` receive `NA` colour.
 Use `available_colors()` and `available_fonts()` to list the built-in schemes
 and fonts.
 
+When glyphs are drawn, the foreground color of each residue is chosen from its
+background color using the WCAG contrast ratio. Dark cells receive light
+glyphs and light cells receive dark glyphs. This does not apply to
+`font = NULL`, where no glyphs are drawn.
+
 ```{r}
 #| label: custom-colour
 #| fig-height: 2.5

@@ -14,10 +14,11 @@ test_that("check msaData integrity when using `font`", {
                        "order",
                        "name",
                        "position",
-                       "character", 
-                       "color",
-                       "group", 
-                       "y")
+                        "character",
+                        "color",
+                        "font_color",
+                        "group",
+                        "y")
     
     expect_true(is.data.frame(msaData))
     expect_named(msaData, msaFull_names)

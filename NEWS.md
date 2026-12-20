@@ -1,5 +1,6 @@
-# ggmsa 1.21.1.001
+# ggmsa 1.21.1.002
 
++ Glyph foreground colour is now chosen automatically from the background colour using the WCAG contrast ratio; dark cells receive light glyphs (2026-12-20, Sun)
 + `seqlogo()` and `geom_seqlogo()` gained a `height` argument for explicit logo height; it overrides `adaptive` and keeps the previous behaviour when `NULL` (2026-12-20, Sun)
 + `adjust_ally()` no longer calls the removed ggtree 4.x internal `getSubtree`; it now finds descendant nodes from `tree$data` and uses the node number as the label when an internal node has no label. `reset_pos()` initialises `position` numerically for tibble compatibility (2026-12-20, Sun)
 + `vignettes/ggmsa.qmd` was rewritten and converted from Rmd to Quarto; it links to the book chapter for core features and documents the remaining modules in detail (2026-12-20, Sun)

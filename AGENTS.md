@@ -114,7 +114,7 @@ vignette 里详细展开。章节按「范围 → 安装 → 快速上手 → �
 | --- | --- | --- | --- |
 | 解析 | `prepare_fasta.R` (65) | 各输入 → `BStringSet` | `prepare_msa()`、`supported_msa_class` |
 | 解析 | `msa_data.R` (270，全包最大) | 规范表 / 上色 / 字形展开 / 折回 | `msa_data()`、`msa2tidy()`、`tile_granularity()` |
-| 配色 | `color_else.R` (52) | scheme 分派、`custom_color` 归一 | `color_scheme()`、`normalize_custom_color()` |
+| 配色 | `color_else.R` (52) | scheme 分派、`custom_color` 归一、glyph 前景色对比度 | `color_scheme()`、`normalize_custom_color()`、`.font_color_for_background()` |
 | 配色 | `clustal.R` (41)、`color_by_conservation.R` (28) | Clustal 规则、保守度明度 | `color_Clustal()`、`color_visibility()` |
 | 配色 | `cons.R` (112) | 共识序列、`disagreement`/`ref` | `get_consensus()`、`tidy_color()`、`order_name()` |
 | 主图 | `geom_msa.R` (196) | 组 layer list，见 §5 | —— |
@@ -264,6 +264,7 @@ vignette 里详细展开。章节按「范围 → 安装 → 快速上手 → �
   bar 的数据列 `pos` 改名 `position`。
 - 回归测试：`test-custom_color.R`、`test-legend.R`、`test-position-highlight.R`、
   `test-tile-granularity.R`、`test-msa-bar-composition.R`。
+- **2026-12-20 glyph 前景色自适应**：`msa_data()` 在 glyph 模式下按 WCAG 对比度为每个格子计算 `font_color`，`geom_msa()` 的 glyph 层统一用 `I(font_color)` 填充；`font = NULL` 不计算，consensus 的 `#aaacaf` 淡字保留，回归测试 `test-font-contrast.R`。
 - **2026-12-20 seqlogo 高度参数**：`seqlogo()` / `geom_seqlogo()` / `geom_logo()` / `seqlogo_data()` 增加 `height`，显式数值覆盖 `adaptive`；`NULL` 保持旧行为，非法值报错，回归测试 `test-seqlogo-height.R`。
 - **2026-12-19 辅助模块兼容修复**：`adjust_ally()` 不再调用 ggtree 4.x 已移除的
   `getFromNamespace("getSubtree", "ggtree")`，改为按 `tree$data` 的 node/parent 自行收集子树；

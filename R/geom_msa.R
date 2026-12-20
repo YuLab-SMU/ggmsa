@@ -185,8 +185,8 @@ geom_msa <- function(data, font = "helvetical",
 
     label_mapping <- aes(x = x, y = yy, group = group)
 
-    # use_dot work
-    if (consensus_views && !use_dot) {
+    # glyph foreground colour is chosen from the background colour in msa_data()
+    if ("font_color" %in% colnames(data)) {
         label_mapping$fill <- quote(I(font_color))
     }
     ly_label <- geom_polygon(mapping = label_mapping, data = data, 

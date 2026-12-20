@@ -54,6 +54,7 @@ msa_data <- function(tidymsa, font = "helvetical",
                                     "LETTER", "CN6", "Hydrophobicity" ))
     }
     y <- tidymsa
+    consensus_na <- rep(FALSE, nrow(y))
 
     ## To adapt to tree data
     if (!'name' %in% names(y) & !consensus_views) {
@@ -81,6 +82,7 @@ msa_data <- function(tidymsa, font = "helvetical",
             if (use_dot){
                 y[is.na(y$color), "character"] <- "."
             }else {
+                consensus_na <- is.na(y$color)
                 y$font_color <- "#000000"
                 y[is.na(y$color), "font_color"] <- "#aaacaf"
                 y[is.na(y$color), "color"] <- "#ffffff"
@@ -111,6 +113,11 @@ msa_data <- function(tidymsa, font = "helvetical",
         stop("Unknown font '", paste(font, collapse = ", "), "'. ",
              "Available fonts: ", paste(names(font_fam), collapse = ", "), ".",
              call. = FALSE)
+    }
+
+    y$font_color <- .font_color_for_background(y$color)
+    if (any(consensus_na)) {
+        y$font_color[consensus_na] <- "#aaacaf"
     }
 
     ## calling internal polygons
