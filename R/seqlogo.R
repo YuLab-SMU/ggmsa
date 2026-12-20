@@ -13,9 +13,11 @@
 ##' 'Shapely_NT', 'Zappo_NT', 'Taylor_NT'. Defaults is 'Chemistry_AA'.
 ##' @param custom_color A data frame with two cloumn called "names" and 
 ##' "color".Customize the color scheme.
-##' @param adaptive A logical value indicating whether the overall height of 
-##' seqlogo corresponds to the number of sequences. If FALSE, seqlogo 
-##' overall height = 4,fixedly.
+##' @param adaptive A logical value indicating whether the overall height of
+##' seqlogo corresponds to the number of sequences. If FALSE, seqlogo
+##' overall height = 4, fixed. Ignored when \code{height} is supplied.
+##' @param height A single positive number giving the overall logo height.
+##' When \code{NULL} (default), the height follows \code{adaptive}.
 ##' @param top  A logical value. If TRUE, seqlogo is aligned to the top of MSA.
 ##' @return ggplot object
 ##' @examples
@@ -23,6 +25,7 @@
 ##' nt_sequence <- system.file("extdata", "LeaderRepeat_All.fa", 
 ##'                            package = "ggmsa")
 ##' seqlogo(nt_sequence, color = "Chemistry_NT")
+##' seqlogo(nt_sequence, color = "Chemistry_NT", height = 6)
 ##' @export
 ##' @author Lang Zhou
 seqlogo <- function(msa, 
@@ -31,6 +34,7 @@ seqlogo <- function(msa,
                     font = "DroidSansMono", 
                     color = "Chemistry_AA", 
                     adaptive = FALSE, 
+                    height = NULL,
                     top = FALSE, 
                     custom_color = NULL) {
   
@@ -38,7 +42,8 @@ seqlogo <- function(msa,
     ggplot() + geom_logo(data, 
                          font = font, 
                          color = color, 
-                         adaptive = adaptive, 
+                         adaptive = adaptive,
+                         height = height,
                          top = top, 
                          custom_color = custom_color) +
         theme_minimal() + xlab(NULL) + ylab(NULL) +
@@ -57,9 +62,11 @@ seqlogo <- function(msa,
 ##' 'Shapely_NT', 'Zappo_NT', 'Taylor_NT'. Defaults is 'Chemistry_AA'.
 ##' @param custom_color A data frame with two cloumn called "names" and 
 ##' "color".Customize the color scheme.
-##' @param adaptive A logical value indicating whether the overall height 
-##' of seqlogo corresponds to the number of sequences.If is FALSE, 
-##' seqlogo overall height = 4,fixedly.
+##' @param adaptive A logical value indicating whether the overall height
+##' of seqlogo corresponds to the number of sequences. If FALSE,
+##' seqlogo overall height = 4, fixed. Ignored when \code{height} is supplied.
+##' @param height A single positive number giving the overall logo height.
+##' When \code{NULL} (default), the height follows \code{adaptive}.
 ##' @param top A logical value. If TRUE, seqlogo is aligned to the top of MSA.
 ##' @param show.legend logical. Should this layer be included in the legends?
 ##' @param ... additional parameter
@@ -68,14 +75,17 @@ seqlogo <- function(msa,
 ##' #plot multiple sequence alignment and sequence motifs
 ##' f <- system.file("extdata/LeaderRepeat_All.fa", package="ggmsa")
 ##' ggmsa(f,font = NULL,color = "Chemistry_NT") + geom_seqlogo()
+##' ggmsa(f,font = NULL,color = "Chemistry_NT") + geom_seqlogo(height = 6)
 ##' @export
 ##' @author Lang Zhou
 geom_seqlogo <- function(font = "DroidSansMono", color = "Chemistry_AA", 
-                         adaptive = TRUE, top = TRUE, custom_color = NULL, 
+                         adaptive = TRUE, height = NULL,
+                         top = TRUE, custom_color = NULL,
                          show.legend = FALSE, ...) {
     structure(list(font = font,
                    color = color,
                    adaptive = adaptive,
+                   height = height,
                    top = top,
                    custom_color = custom_color,
                    show.legend = show.legend),
@@ -84,14 +94,16 @@ geom_seqlogo <- function(font = "DroidSansMono", color = "Chemistry_AA",
 
 
 geom_logo <- function(data, font = "DroidSansMono", color = "Chemistry_AA",
-                      adaptive = FALSE, top = TRUE, custom_color = NULL,
+                      adaptive = FALSE, height = NULL,
+                      top = TRUE, custom_color = NULL,
                       show.legend = FALSE, ...) {
     mapping  <- aes(x = logo_x,
                     y = logo_y,
                     group = group,
                     fill = I(color))
     logo_data <- seqlogo_data(data, font = font, color = color,
-                              adaptive = adaptive, top = top,
+                              adaptive = adaptive, height = height,
+                              top = top,
                               custom_color = custom_color)
 
     ly_logo <- geom_polygon(mapping = mapping, data = logo_data,
@@ -100,9 +112,15 @@ geom_logo <- function(data, font = "DroidSansMono", color = "Chemistry_AA",
 }
 
 seqlogo_data <- function(data, font = "DroidSansMono", 
-                         color = "Chemistry_AA", adaptive = FALSE, 
-                         top = TRUE, custom_color = NULL){
+                         color = "Chemistry_AA", adaptive = FALSE,
+                         height = NULL, top = TRUE, custom_color = NULL){
     tidy <- data
+
+    if (!is.null(height) &&
+        (!is.numeric(height) || length(height) != 1L ||
+         !is.finite(height) || height <= 0)) {
+        stop("`height` must be a single positive number.", call. = FALSE)
+    }
 
     if (color == "Clustal") {
         tidy <- color_Clustal(tidy)
@@ -110,14 +128,15 @@ seqlogo_data <- function(data, font = "DroidSansMono",
         tidy <- color_scheme(tidy, color, custom_color)
     }
 
-    if (adaptive) {
+    if (!is.null(height)) {
+        total_height <- height
+    } else if (adaptive) {
         seq_number  <-  as.character(unique(tidy[[1]]))
-        total_heigh <- length(seq_number) / 6
+        total_height <- length(seq_number) / 6
     } else {
-        total_heigh <- 4
+        total_height <- 4
     }
 
-    #total_heigh <- getOption("total_heigh")
     logo_width <- getOption("logo_width", 0.9)
     ## assign the start postion to the first label
     col_num <- as.numeric(levels(factor(tidy$position)))
@@ -131,7 +150,7 @@ seqlogo_data <- function(data, font = "DroidSansMono",
         clo <- tidy[pos_groups[[k]], ]
         tb <- table(clo$character)
         fre <- tb / sum(tb)
-        ywidth <- sort(total_heigh * fre)
+        ywidth <- sort(total_height * fre)
         chars <- names(ywidth)
         nc <- length(chars)
         cc <- unique(clo[c("character", "color")])
@@ -205,7 +224,6 @@ seqlogo_data <- function(data, font = "DroidSansMono",
     add_col <- tidy[,!names(tidy) %in% names(moti_da)]
     cbind(add_col[1,], moti_da, row.names = NULL)
 }
-
 
 
 

@@ -113,7 +113,9 @@ ggplot() +
 
 `seqlogo()` draws a sequence logo without an alignment plot. It accepts the
 same alignment inputs as `ggmsa()` and the usual `start`/`end`, `font`,
-`color` and `custom_color` arguments.
+`color` and `custom_color` arguments. Use `height` to set the overall logo
+height explicitly; when `height = NULL` (default), `adaptive` controls the
+height (`TRUE`: proportional to the number of sequences, `FALSE`: fixed at 4).
 
 ```{r}
 #| label: seqlogo

@@ -76,7 +76,7 @@ NT / AA 共用一套代码，靠 scheme 名字里含不含 `NT` 分流（`R/colo
 存在 `R/sysdata.rda` 的 `font_fam` 里，**跟系统字体无关**，也不需要装字体。
 
 **叠加图层**：`facet_msa(field)` 横向切图、`geom_msaBar()` 底部保守度柱、
-`geom_seqlogo()`（独立版 `seqlogo()`）序列 logo、`geom_seed()` miRNA seed
+`geom_seqlogo()`（独立版 `seqlogo()`，支持 `height` 显式控制 logo 高度）序列 logo、`geom_seed()` miRNA seed
 （`star = TRUE` 走内部 `geom_asterisk()` 画星号）、`geom_GC()` GC 含量、
 `geom_helix()` / 独立版 `gghelix()` RNA 二级结构弧。
 
@@ -264,6 +264,7 @@ vignette 里详细展开。章节按「范围 → 安装 → 快速上手 → �
   bar 的数据列 `pos` 改名 `position`。
 - 回归测试：`test-custom_color.R`、`test-legend.R`、`test-position-highlight.R`、
   `test-tile-granularity.R`、`test-msa-bar-composition.R`。
+- **2026-12-20 seqlogo 高度参数**：`seqlogo()` / `geom_seqlogo()` / `geom_logo()` / `seqlogo_data()` 增加 `height`，显式数值覆盖 `adaptive`；`NULL` 保持旧行为，非法值报错，回归测试 `test-seqlogo-height.R`。
 - **2026-12-19 辅助模块兼容修复**：`adjust_ally()` 不再调用 ggtree 4.x 已移除的
   `getFromNamespace("getSubtree", "ggtree")`，改为按 `tree$data` 的 node/parent 自行收集子树；
   `adjust_treey()` 在同一单元格无 label 时用 node 号作展示名；`reset_pos()` 用数值初始化

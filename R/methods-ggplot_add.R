@@ -69,6 +69,7 @@ ggplot_add.seqlogo <- function(object, plot, ...) {
     logo_font <- object$font
     logo_color <- object[["color"]]
     adaptive <- object$adaptive
+    height <- object$height
     top <- object$top
     logo_custom_color <- object[["custom_color"]]
     show.legend <- object$show.legend
@@ -76,7 +77,8 @@ ggplot_add.seqlogo <- function(object, plot, ...) {
     ly_logo <- geom_logo(data  = logo_tidyData, 
                          font = logo_font, 
                          color = logo_color,
-                         adaptive = adaptive, 
+                         adaptive = adaptive,
+                         height = height,
                          top = top, 
                          custom_color = logo_custom_color, 
                          show.legend = show.legend)

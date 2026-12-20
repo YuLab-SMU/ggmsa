@@ -11,6 +11,7 @@ seqlogo(
   font = "DroidSansMono",
   color = "Chemistry_AA",
   adaptive = FALSE,
+  height = NULL,
   top = FALSE,
   custom_color = NULL
 )
@@ -33,7 +34,10 @@ If font=NULL, only the background tiles is drawn.}
 
 \item{adaptive}{A logical value indicating whether the overall height of 
 seqlogo corresponds to the number of sequences. If FALSE, seqlogo 
-overall height = 4,fixedly.}
+overall height = 4, fixed. Ignored when \code{height} is supplied.}
+
+\item{height}{A single positive number giving the overall logo height.
+When \code{NULL} (default), the height follows \code{adaptive}.}
 
 \item{top}{A logical value. If TRUE, seqlogo is aligned to the top of MSA.}
 
@@ -51,6 +55,7 @@ plot sequence logo for MSA based 'ggolot2'
 nt_sequence <- system.file("extdata", "LeaderRepeat_All.fa", 
                            package = "ggmsa")
 seqlogo(nt_sequence, color = "Chemistry_NT")
+seqlogo(nt_sequence, color = "Chemistry_NT", height = 6)
 }
 \author{
 Lang Zhou

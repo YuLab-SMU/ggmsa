@@ -8,6 +8,7 @@ geom_seqlogo(
   font = "DroidSansMono",
   color = "Chemistry_AA",
   adaptive = TRUE,
+  height = NULL,
   top = TRUE,
   custom_color = NULL,
   show.legend = FALSE,
@@ -24,7 +25,10 @@ and 'DroidSansMono', 'TimesNewRoman', 'AlleleMono'. Defaults is 'DroidSansMono'.
 
 \item{adaptive}{A logical value indicating whether the overall height 
 of seqlogo corresponds to the number of sequences.If is FALSE, 
-seqlogo overall height = 4,fixedly.}
+seqlogo overall height = 4, fixed. Ignored when \code{height} is supplied.}
+
+\item{height}{A single positive number giving the overall logo height.
+When \code{NULL} (default), the height follows \code{adaptive}.}
 
 \item{top}{A logical value. If TRUE, seqlogo is aligned to the top of MSA.}
 
@@ -45,6 +49,7 @@ Multiple sequence alignment layer for ggplot2. It plot sequence motifs.
 #plot multiple sequence alignment and sequence motifs
 f <- system.file("extdata/LeaderRepeat_All.fa", package="ggmsa")
 ggmsa(f,font = NULL,color = "Chemistry_NT") + geom_seqlogo()
+ggmsa(f,font = NULL,color = "Chemistry_NT") + geom_seqlogo(height = 6)
 }
 \author{
 Lang Zhou
