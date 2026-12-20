@@ -347,6 +347,71 @@ hdata <- tidy_hdata(gap = 3, inter = inter,
 simplify_hdata(hdata, sim_msa)
 ```
 
+## Practical notes and workarounds
+
+### Input data and sequence type
+
+- `ggmsa()` accepts FASTA files and alignment objects such as `DNAStringSet`,
+  `RNAStringSet`, `AAStringSet`, `BStringSet`, `DNAbin` and `AAbin`.
+- With `seqmagick::fa_read()`, the sequence type is guessed from the file by
+  default. For gap-rich protein alignments, or alignments containing only
+  characters that are also valid nucleotides, the guess can be ambiguous; pass
+  `type = "AA"` or `type = "DNA"` explicitly, or supply an `XStringSet`,
+  `DNAbin` or `AAbin` object directly.
+- Alignments from the `msa` package are not directly accepted; coerce them with
+  `as(aln, "AAMultipleAlignment")` or `as(aln, "DNAMultipleAlignment")` first.
+
+### Consensus, colours and legends
+
+- The consensus row contains the most frequent character in each column. Ties
+  are represented by `X`, and `ignore_gaps = TRUE` removes gaps before
+  counting.
+- `custom_color` matches literal characters. For RNA use `U` rather than `T`,
+  and include any ambiguity or gap character that should be coloured.
+  Characters absent from the table are left uncoloured.
+- `show.legend = TRUE` displays the colour legend. For schemes where several
+  characters share one colour (such as `Clustal`), the legend key label lists
+  the characters sharing that colour.
+
+### Composing layers, facets and annotations
+
+- Layers can be added in any order. `geom_msaBar()` returns a patchwork object,
+  and `facet_msa(field = ...)` splits the alignment and attached layers using
+  the same blocks.
+- `position_highlight` keeps the complete alignment in the main layers, so
+  highlight boxes can be combined with `geom_msaBar()` and other layers.
+- The complete alignment source is available as `p$ggmsa_data` on a plot
+  object; use it when adding custom `geom_rect()` or `annotate()` tracks.
+- The MSA theme uses a fixed aspect ratio by default. Use
+  `facet_msa(field = ...)` or `+ coord_cartesian()` when the plot should follow
+  the width and height passed to `ggsave()`.
+- For custom domain tracks or combined figures, add `geom_rect()` layers or
+  compose plots with `patchwork` or `aplot`.
+
+### Known limitations
+
+- With glyph fonts (`font != NULL`), `none_bg = TRUE` or `position_highlight`
+  can leave numeric y-axis labels instead of sequence names. Use
+  `font = NULL` when sequence names matter, or override the axis with
+  `scale_y_continuous()`.
+- `facet_msa()` uses a shared x scale, so a short final panel can show
+  wider-looking characters. Pad the last block with `NA` positions so all
+  panels have the same width.
+- `coord_flip()` is not supported for `ggmsa()` plots; use `facet_msa()` or
+  `coord_cartesian()` for wide layouts instead.
+- Native domain and secondary-structure annotation tracks are not currently
+  built in. Use `geom_rect()` overlays or `aplot`/`patchwork`; characters
+  without bundled glyph outlines (for example `*`) can be coloured through
+  `custom_color` when `font = NULL`.
+
+### Performance and export
+
+- Use `font = NULL` for large alignments or vector export; it skips glyph
+  expansion and produces much smaller plots.
+- With glyphs enabled, each residue is expanded into polygon vertices.
+  Background tiles are deduplicated, but the remaining glyph objects still
+  affect file size and editing speed in vector editors.
+
 ## Session info
 
 ```{r}
