@@ -380,8 +380,6 @@ simplify_hdata(hdata, sim_msa)
   the same blocks.
 - `position_highlight` keeps the complete alignment in the main layers, so
   highlight boxes can be combined with `geom_msaBar()` and other layers.
-- The complete alignment source is available as `p$ggmsa_data` on a plot
-  object; use it when adding custom `geom_rect()` or `annotate()` tracks.
 - The MSA theme uses a fixed aspect ratio by default. Use
   `facet_msa(field = ...)` or `+ coord_cartesian()` when the plot should follow
   the width and height passed to `ggsave()`.

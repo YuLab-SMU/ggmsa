@@ -37,3 +37,14 @@ test_that("merge_seq()/reset_pos() helpers work on tidy alignments", {
     expect_equal(simplified$i[1], 1)
     expect_equal(simplified$j[1], 8)
 })
+
+test_that("msa_source_data() retrieves alignment data from ggmsa plots", {
+    msa <- system.file("extdata", "sample.fasta", package = "ggmsa")
+    p <- ggmsa(msa, start = 1, end = 10, font = NULL)
+    d <- msa_source_data(p)
+    expect_true(is.data.frame(d))
+    expect_true(all(c("name", "position", "character") %in% names(d)))
+
+    pb <- p + geom_msaBar()
+    expect_equal(nrow(msa_source_data(pb)), nrow(d))
+})

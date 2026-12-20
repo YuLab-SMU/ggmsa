@@ -168,7 +168,8 @@ vignette 里详细展开。章节按「范围 → 安装 → 快速上手 → �
   `msa_add()` 把 seqlogo / seed / GC / helix 塞进**那个 panel**（直接 `ggplot_add` 到栈上会落到
   最后一个 panel，也就是 bar 面板）。`ggplot_add.facet_msa` 对栈里每个持有 `position` 列的 panel
   分别分面，所以 bar 和对齐用同一个 `field` 切（#49、#72）。
-- 这些消费者需要的对齐数据来自 **`plot$ggmsa_data`**（由 `geom_msa()` 末尾的 `msa_source()` 挂上），
+- 这些消费者需要的对齐数据来自 **`plot$ggmsa_data`**（由 `geom_msa()` 末尾的 `msa_source()` 挂上；
+这是内部协议，不对外暴露字段，也不要导出 `msa_source_data()`；面向用户的注释应走专门的 annotation layer API），
   不要再回到 `plot$layers[[1]]$data` —— 那份数据会被 `position_highlight` 裁剪、被 `font` 展开、
   被 `facet_msa` 改写，#75/#76 就是这么来的。`msa_source_data()` 的顺序是
   `plot$ggmsa_data` → 面板栈里那个 panel 的 `ggmsa_data` → `layers[[1]]$data` 兜底
