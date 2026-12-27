@@ -47,6 +47,7 @@ importFrom(Biostrings,
   RNAStringSet,
   readBStringSet,
   readDNAStringSet,
+  subseq,
   toString,
   width
 )
@@ -74,6 +75,7 @@ importFrom(dplyr,
 importFrom(ggforce,geom_arc)
 importFrom(ggfun,geom_xspline)
 importFrom(ggplot2,
+  FacetWrap,
   Geom,
   aes,
   coord_cartesian,
@@ -99,6 +101,7 @@ importFrom(ggplot2,
   ggplot_build,
   ggplot_gtable,
   ggproto,
+  ggproto_parent,
   ggtitle,
   labs,
   layer,

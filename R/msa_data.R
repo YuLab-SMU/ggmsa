@@ -151,11 +151,16 @@ msa_data <- function(tidymsa, font = "helvetical",
     }
     ypos <- y$ypos
 
-    ## Precompute the scaled glyph for each character once, instead of
-    ## rebuilding a data.frame for every cell (see bench: 4104 cells ~5 s).
-    unique_chars <- as.character(unique(y$character))
+    ## Precompute the scaled glyph for each character once and assemble all
+    ## polygon vertices directly in cell order via a flat template pool +
+    ## sequence(), avoiding split(), per-vertex paste0(), rbind(), and order().
+    ch_chr <- as.character(y$character)
+    unique_chars <- unique(ch_chr)
     glyph_info <- lapply(unique_chars, function(ch) {
         dd <- data_sp[[ch]]
+        if (is.null(dd) || nrow(dd) == 0L) {
+            return(list(template = NULL, dx = numeric(), dy = numeric(), n = 0L))
+        }
         rngx <- diff(range(dd$x))
         rngy <- diff(range(dd$y))
         if (ch == ".") { # '.' without zooming
@@ -187,44 +192,58 @@ msa_data <- function(tidymsa, font = "helvetical",
                 }
             }
         }
-        list(template = dd, xs = xs, ys = ys,
-             min_xs = min(xs), min_ys = min(ys),
-             offx = offx, offy = offy, n = nrow(dd))
+        list(template = dd,
+             dx = xs - min(xs) - offx,
+             dy = ys - min(ys) - offy,
+             n = nrow(dd))
     })
-    names(glyph_info) <- unique_chars
 
-    cells_by_char <- split(seq_len(n_cells),
-                           factor(y$character, levels = unique_chars))
-    chunks <- lapply(unique_chars, function(ch) {
-        info <- glyph_info[[ch]]
-        cells <- cells_by_char[[ch]]
-        if (length(cells) == 0L) return(NULL)
-        tmpl <- info$template
-        nv <- info$n
-        cell_id <- rep(cells, each = nv)
-        vrow <- rep(seq_len(nv), times = length(cells))
-        out <- data.frame(
-            x = info$xs[vrow] - info$min_xs + cell_pos[cell_id] - info$offx,
-            y = info$ys[vrow] - info$min_ys + ypos[cell_id] - info$offy
-        )
-        extra <- setdiff(colnames(tmpl), c("x", "y"))
-        for (nn in extra) out[[nn]] <- tmpl[[nn]][vrow]
-        for (nn in cell_cols) out[[nn]] <- y[[nn]][cell_id]
-        out$group <- paste0("V", y$position[cell_id], "L", ypos[cell_id])
-        out$.cell <- cell_id
-        out$.vrow <- vrow
-        out
+    ns <- vapply(glyph_info, `[[`, integer(1), "n")
+    non_empty <- which(ns > 0L)
+    tmpl_ref <- if (length(non_empty) > 0L) glyph_info[[non_empty[1L]]]$template else NULL
+    extra_cols <- if (!is.null(tmpl_ref)) setdiff(colnames(tmpl_ref), c("x", "y")) else character()
+
+    pool_dx <- unlist(lapply(glyph_info, `[[`, "dx"), use.names = FALSE)
+    pool_dy <- unlist(lapply(glyph_info, `[[`, "dy"), use.names = FALSE)
+    pool_extra <- lapply(setNames(extra_cols, extra_cols), function(nn) {
+        unlist(lapply(glyph_info, function(g) {
+            if (is.null(g$template)) NULL else g$template[[nn]]
+        }), use.names = FALSE)
     })
-    ydf <- do.call(rbind, chunks)
-    ydf <- ydf[order(ydf$.cell, ydf$.vrow), , drop = FALSE]
-    ydf$.cell <- NULL
-    ydf$.vrow <- NULL
-    rownames(ydf) <- NULL
-    colnames(ydf)[colnames(ydf) == 'y'] <- 'yy'
-    ydf$y <- as.numeric(ydf$name)
-    ydf <- cbind(label = ydf$name, ydf)
-    return(ydf)
-    return(ydf)
+
+    starts <- if (length(ns) > 0L) c(1L, cumsum(ns)[-length(ns)] + 1L) else integer()
+    ci <- match(ch_chr, unique_chars)
+    nv <- ns[ci]
+    keep_cells <- nv > 0L
+    if (!all(keep_cells)) {
+        active_cells <- which(keep_cells)
+        nv_act <- nv[active_cells]
+        cell_id <- rep.int(active_cells, nv_act)
+        v_idx <- sequence(nv_act, from = starts[ci[active_cells]])
+    } else {
+        cell_id <- rep.int(seq_len(n_cells), nv)
+        v_idx <- sequence(nv, from = starts[ci])
+    }
+
+    ## Compute polygon group string once per cell (N_cells) instead of per vertex (~60 * N_cells)
+    cell_group <- paste0("V", y$position, "L", ypos)
+    total_rows <- length(cell_id)
+
+    out_cols <- list(
+        label = unname(y$name)[cell_id],
+        x = pool_dx[v_idx] + cell_pos[cell_id],
+        yy = pool_dy[v_idx] + ypos[cell_id]
+    )
+    for (nn in extra_cols) {
+        out_cols[[nn]] <- unname(pool_extra[[nn]])[v_idx]
+    }
+    for (nn in cell_cols) {
+        out_cols[[nn]] <- unname(y[[nn]])[cell_id]
+    }
+    out_cols[["group"]] <- cell_group[cell_id]
+    out_cols[["y"]] <- ypos[cell_id]
+
+    structure(out_cols, class = "data.frame", row.names = .set_row_names(total_rows))
 }
 
 ##' Convert msa file/object to tidy data frame.
@@ -254,7 +273,9 @@ tidy_msa <- function(msa, start = NULL, end = NULL) {
     if (length(aln) == 0L) {
         stop("No sequences found.", call. = FALSE)
     }
-    seq_lengths <- nchar(as.character(aln))
+
+    is_xstr <- inherits(aln, "XStringSet")
+    seq_lengths <- if (is_xstr) width(aln) else nchar(as.character(aln))
     if (any(seq_lengths == 0L)) {
         stop("Sequences must be non-empty.", call. = FALSE)
     }
@@ -262,32 +283,15 @@ tidy_msa <- function(msa, start = NULL, end = NULL) {
         stop("Sequences must be aligned and have the same length.",
              call. = FALSE)
     }
-    alnmat <- lapply(seq_along(aln), function(i) {
-        ##Preventing function collisions
-        base::strsplit(as.character(aln[[i]]), '')[[1]]
-    }) %>% do.call('rbind', .)
-    ## for DNAbin and AAbin
-    alndf <- as.data.frame(alnmat, stringsAsFactors = FALSE)
 
-    if(unique(names(aln)) %>% length == length(aln)) {
-        alndf$name = names(aln)
-    }else{
-      stop("Sequences must have unique names")
+    nms <- names(aln)
+    if (is.null(nms) || anyNA(nms) || length(unique(nms)) != length(aln)) {
+        stop("Sequences must have unique names")
     }
-    df <- tidyr::pivot_longer(alndf,
-                              cols = !dplyr::all_of("name"),
-                              names_to = "position",
-                              values_to = "character")
 
-    y <- df
-    y$position = as.numeric(sub("V", "", y$position))
-    y$character = toupper(y$character)
-
-    y$name = factor(y$name, levels=rev(names(aln)))
-
-
-    if (is.null(start)) start <- min(y$position)
-    if (is.null(end)) end <- max(y$position)
+    L <- seq_lengths[1L]
+    if (is.null(start)) start <- 1
+    if (is.null(end)) end <- L
     if (length(start) != 1L || length(end) != 1L ||
             is.na(start) || is.na(end)) {
         stop("`start` and `end` must each be a single number.", call. = FALSE)
@@ -296,13 +300,35 @@ tidy_msa <- function(msa, start = NULL, end = NULL) {
         stop("`start` must be less than or equal to `end`.", call. = FALSE)
     }
 
-    y <- y[y$position >= start & y$position <= end, ]
-    if (nrow(y) == 0L) {
+    pos_from <- max(1L, as.integer(ceiling(start)))
+    pos_to <- min(as.integer(L), as.integer(floor(end)))
+    if (pos_from > pos_to) {
         stop("No alignment positions in the requested range (",
              start, "-", end, ").", call. = FALSE)
     }
 
-    return(y)
+    ## Slice only the requested [pos_from, pos_to] window BEFORE character
+    ## splitting so sub-window plots on long genomes run in O(N_seq * window).
+    sub_chr <- if (is_xstr) {
+        as.character(subseq(aln, start = pos_from, end = pos_to))
+    } else {
+        substr(as.character(aln), pos_from, pos_to)
+    }
+    chars <- unlist(base::strsplit(toupper(sub_chr), "", fixed = TRUE),
+                    use.names = FALSE)
+    n_seq <- length(aln)
+    w <- pos_to - pos_from + 1L
+    n_rows <- n_seq * w
+
+    structure(
+        list(
+            name = factor(rep(nms, each = w), levels = rev(nms)),
+            position = as.numeric(rep.int(pos_from:pos_to, n_seq)),
+            character = chars
+        ),
+        class = c("tbl_df", "tbl", "data.frame"),
+        row.names = .set_row_names(n_rows)
+    )
 }
 
 
@@ -315,14 +341,19 @@ tidy_msa <- function(msa, start = NULL, end = NULL) {
 ##' @noRd
 msa2tidy <- function(msaData) {
   if ("order" %in% names(msaData)) {
-    msaData <- msaData[msaData$order == 1,]
+    idx <- which(msaData$order == 1)
+    data.frame(
+      name = msaData$name[idx],
+      position = msaData$position[idx],
+      character = as.character(msaData$character[idx])
+    )
+  } else {
+    data.frame(
+      name = msaData$name,
+      position = msaData$position,
+      character = as.character(msaData$character)
+    )
   }
-  df_tidy <- data.frame(name = msaData$name,
-                        position = msaData$position,
-                        character = msaData$character)
-  df_tidy$character <- as.character(df_tidy$character)
-
-  return(df_tidy)
 }
 
 ##' Collapse the glyph-vertex rows back to one row per alignment cell.
@@ -330,7 +361,37 @@ msa2tidy <- function(msaData) {
 ##' @param msaData sequence alignment data generated by msa_data().
 ##' @noRd
 tile_granularity <- function(msaData) {
-  msaData[!duplicated(msaData[, c("name", "position")]), , drop = FALSE]
+  nr <- nrow(msaData)
+  if (is.null(nr) || nr <= 1L) {
+    return(msaData)
+  }
+  nm <- msaData$name
+  pos <- msaData$position
+  nm_id <- if (is.factor(nm)) as.integer(nm) else match(nm, unique(nm))
+  pos_id <- match(pos, unique(pos))
+  n_nm <- max(nm_id, na.rm = TRUE)
+  stride <- max(pos_id, na.rm = TRUE) + 1L
+  if (as.double(n_nm) * as.double(stride) < .Machine$integer.max) {
+    key <- (nm_id - 1L) * stride + pos_id
+  } else {
+    key <- (as.double(nm_id) - 1) * as.double(stride) + as.double(pos_id)
+  }
+  keep_idx <- which(!duplicated(key))
+
+  ## Column-wise subsetting avoids `[.data.frame` materializing O(V) character row.names
+  rn <- .row_names_info(msaData, 0L)
+  out_rn <- if (is.integer(rn) && length(rn) == 2L && is.na(rn[1L])) {
+    keep_idx
+  } else {
+    rn[keep_idx]
+  }
+  out <- lapply(msaData, `[`, keep_idx)
+  attributes(out) <- list(
+    names = names(msaData),
+    row.names = out_rn,
+    class = class(msaData)
+  )
+  out
 }
 
 
