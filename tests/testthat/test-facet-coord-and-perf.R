@@ -230,4 +230,11 @@ test_that("vectorized tidy_msa, msa_data, and tile_granularity preserve exact ou
     expect_identical(ggmsa:::tile_granularity(shuf), ref_dedup)
     expect_identical(ggmsa:::tile_granularity(shuf[0, , drop = FALSE]), shuf[0, , drop = FALSE])
     expect_identical(ggmsa:::tile_granularity(shuf[1, , drop = FALSE]), shuf[1, , drop = FALSE])
+
+    ## 4. Base ggmsa plot layers & scales are not mutated in place by `+ facet_msa()`
+    f_sample <- system.file("extdata/sample.fasta", package = "ggmsa")
+    p_base <- ggmsa(f_sample, end = 60, font = NULL, color = "Chemistry_AA")
+    p_fac <- p_base + facet_msa(field = 30)
+    expect_false("facet" %in% names(p_base$layers[[1]]$data))
+    expect_true("facet" %in% names(p_fac$layers[[1]]$data))
 })

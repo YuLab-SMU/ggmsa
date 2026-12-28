@@ -180,7 +180,13 @@ ggplot_add.facet_msa <- function(object, plot, ...){
     plot$layers <- lapply(plot$layers, function(ly) {
         d <- ly$data
         if (is.data.frame(d) && ("position" %in% names(d) || "logo_x" %in% names(d))) {
-            ly$data <- facet_data(d, field, origin = origin)
+            ly_clone <- structure(
+                list2env(as.list.environment(ly, all.names = TRUE),
+                         parent = parent.env(ly)),
+                class = class(ly)
+            )
+            ly_clone$data <- facet_data(d, field, origin = origin)
+            return(ly_clone)
         }
         ly
     })
@@ -207,6 +213,7 @@ ggplot_add.facet_msa <- function(object, plot, ...){
     ## messages while keeping exact [start - 0.5, start + field - 0.5] panel spans.
     has_x <- vapply(plot$scales$scales, function(s) "x" %in% s$aesthetics, logical(1))
     if (any(has_x)) {
+        plot$scales <- plot$scales$clone()
         plot$scales$scales <- plot$scales$scales[!has_x]
     }
 
