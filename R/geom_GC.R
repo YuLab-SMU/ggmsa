@@ -21,10 +21,9 @@ geom_GC1 <- function(tidyData, show.legend = FALSE, GC_pos = getOption("GC_pos",
 
     GC <- content_GC(tidy)
     GC <-GC[GC$character == "GC",]
-    col_num <- levels(factor(tidy$position))
-    col_len <- length(col_num) + GC_pos
+    GC$gc_x <- max(tidy$position) + GC_pos
     ly_GC <- geom_point(data = GC,
-                        mapping = aes(x = col_len,
+                        mapping = aes(x = gc_x,
                                       y = ypos,
                                       size = fre),
                         color = "#51a6e9",
@@ -42,15 +41,16 @@ geom_GC1 <- function(tidyData, show.legend = FALSE, GC_pos = getOption("GC_pos",
 ##' @author Lang Zhou
 content_GC<- function(data){
     tidy <- data
-    tidy$name <- factor(tidy$name, levels = unique(tidy$name))
+    if (!is.factor(tidy$name)) tidy$name <- factor(tidy$name, levels = unique(tidy$name))
     tidy$ypos <- as.numeric(tidy$name)
     seq_num <- unique(tidy$ypos)
     lchar_num <- lapply(seq_num, function(j){
         clo <- tidy[tidy$ypos == j, ]
         y <- prop.table(table(clo$character))
-        y["GC"] <- y["G"] + y["C"]
+        y["GC"] <- sum(y[names(y) %in% c("G", "C")])
         num <-setNames(rep(0,5), c("A", "T", "G", "C", "GC"))
-        num[names(y)] <- y
+        common <- intersect(names(num), names(y))
+        num[common] <- y[common]
         return(num)
     })
 

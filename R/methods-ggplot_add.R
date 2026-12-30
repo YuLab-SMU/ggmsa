@@ -43,7 +43,9 @@ msa_panel <- function(plot) {
     }
     holds <- vapply(seq_along(plot), function(i) {
         panel <- plot[[i]]
-        inherits(panel, "gg") && is.data.frame(panel$ggmsa_data)
+        inherits(panel, "gg") &&
+            is.data.frame(panel$ggmsa_data) &&
+            all(c("name", "position", "character") %in% names(panel$ggmsa_data))
     }, logical(1))
     if (!any(holds)) {
         return(NULL)
@@ -54,10 +56,28 @@ msa_panel <- function(plot) {
 ##' @noRd
 msa_add <- function(plot, object, ...) {
     panel <- msa_panel(plot)
-    if (is.null(panel)) {
-        return(ggplot_add(object, plot, ...))
+    target <- if (is.null(panel)) plot else plot[[panel]]
+    n_before <- length(target$layers)
+    target <- ggplot_add(object, target, ...)
+
+    ## If facet_msa() already ran on the alignment panel, auto-facet any newly
+    ## added overlay layer (seqlogo, seed, GC, helix, ...) so layer order does
+    ## not break faceting.
+    if (!is.null(target$ggmsa_field) && length(target$layers) > n_before) {
+        src <- msa_source_data(target)
+        origin <- min(src$position)
+        idx <- seq.int(n_before + 1L, length(target$layers))
+        for (k in idx) {
+            target$layers[[k]] <- facet_msa_layer(
+                target$layers[[k]], target$ggmsa_field, origin, max(src$position)
+            )
+        }
     }
-    plot[[panel]] <- ggplot_add(object, plot[[panel]], ...)
+
+    if (is.null(panel)) {
+        return(target)
+    }
+    plot[[panel]] <- target
     plot
 }
 
@@ -125,11 +145,20 @@ ggplot_add.facet_msa <- function(object, plot, ...){
     ## alignment data is split with the same field, so the conservation bar
     ## keeps the columns it belongs to (#49).
     if (inherits(plot, "patchwork")) {
+        align_idx <- msa_panel(plot)
         for (panel in seq_along(plot)) {
             current <- plot[[panel]]
             data <- msa_source_data(current)
             if (inherits(current, "gg") && is.data.frame(data) &&
                     "position" %in% names(data)) {
+                ## Restore pre-msaBar CoordFixed on the alignment panel so
+                ## `geom_msaBar() + facet_msa()` keeps square tiles like
+                ## `facet_msa() + geom_msaBar()` (#72).
+                if (!is.null(align_idx) && panel == align_idx &&
+                        !is.null(current$ggmsa_coord) &&
+                        identical(current$coordinates, current$ggmsa_bar_coord)) {
+                    current$coordinates <- current$ggmsa_coord
+                }
                 plot[[panel]] <- ggplot_add(object, current, ...)
             }
         }
@@ -139,51 +168,46 @@ ggplot_add.facet_msa <- function(object, plot, ...){
     msaData <- msa_source_data(plot)
     field <- object$field
     origin <- min(msaData$position)
-    facetData <- facet_data(msaData, field)
+    facetData <- facet_data(msaData, field, origin = origin)
 
     ## Every layer carries its own slice of the alignment (highlight boxes,
     ## annotation geoms, ...), so each one is faceted independently rather
     ## than being overwritten positionally.
-    plot$layers <- lapply(plot$layers, function(ly) {
-        d <- ly$data
-        if (is.data.frame(d) && "position" %in% names(d)) {
-            ly$data <- facet_data(d, field, origin = origin)
-        }
-        ly
-    })
+    plot$layers <- lapply(plot$layers, facet_msa_layer, field = field,
+                          origin = origin, last = max(msaData$position))
 
-    plot$ggmsa_data <- facetData
+    ## Only update ggmsa_data on panels that carry alignment source data;
+    ## stamping bar_data onto the bar panel would confuse msa_panel() (#72).
+    if (!is.null(plot$ggmsa_data)) {
+        plot$ggmsa_data <- facetData
+    }
     ## a geom_msaBar() added later has to reuse this width to stay aligned (#72)
     plot$ggmsa_field <- field
 
-    region <- diff(range(facetData$position))
     xl_scale <- facet_scale(facetData, field)
+    max_facet <- max(facetData$facet)
+    facets_seq <- seq.int(0L, as.integer(max_facet))
+    starts <- origin + facets_seq * field - 0.5
+    ends <- starts + field
+    dummy <- data.frame(
+        x = c(starts, ends),
+        facet = c(facets_seq, facets_seq)
+    )
 
-    if (region %% field == 0) {
-        plot + facet_wrap(.~facet, ncol = 1, scales = "free_x") +
-            scale_x_continuous(expand = c(0,0), 
-                               breaks = xl_scale, 
-                               labels = xl_scale) +
-            coord_cartesian()
-    }else {
-        max_pos <- facetData$position %>% max
-        min_pos <- facetData$position %>% min
-        max_facet <- facetData$facet %>% max
-        minpos_maxfacet <- facetData[facetData$facet == 
-                                         max_facet,"position"] %>% min
-        expand_pos <-  (region %/% field + 1) * field + min_pos
-
-        dummy <- data.frame(x = c(minpos_maxfacet, expand_pos), 
-                            facet = max_facet)
-        plot +
-            facet_wrap(.~facet, ncol = 1, scales = "free_x") +
-            geom_blank(aes(x = x), dummy, inherit.aes = FALSE) +
-            scale_x_continuous(expand = c(0,0), 
-                               breaks = xl_scale, 
-                               labels = xl_scale) +
-            coord_cartesian()
+    ## Replace x scale in-place when already present to avoid noisy duplicate-scale
+    ## messages while keeping exact [start - 0.5, start + field - 0.5] panel spans.
+    has_x <- vapply(plot$scales$scales, function(s) "x" %in% s$aesthetics, logical(1))
+    if (any(has_x)) {
+        plot$scales <- plot$scales$clone()
+        plot$scales$scales <- plot$scales$scales[!has_x]
     }
 
+    plot +
+        facet_msa_wrap() +
+        geom_blank(aes(x = x), dummy, inherit.aes = FALSE) +
+        scale_x_continuous(expand = c(0, 0),
+                           breaks = xl_scale,
+                           labels = xl_scale)
 }
 
 ##' @method ggplot_add msaBar
@@ -204,7 +228,13 @@ ggplot_add.msaBar <- function(object, plot, ...){
         p_bar <- ggplot_add(facet_msa(field = plot$ggmsa_field), p_bar, ...)
         return(wrap_plots(plot, p_bar, ncol = 1, heights = c(3, 1)))
     }
-    plot <- plot + coord_cartesian()
+    if (!plot$coordinates$is_free()) {
+        plot$ggmsa_coord <- plot$coordinates
+    }
+    has_coord_msg <- plot
+    has_coord_msg$coordinates <- coord_cartesian()
+    plot <- has_coord_msg
+    plot$ggmsa_bar_coord <- plot$coordinates
     ## an <aplot> composition is inert: ggplot2 4.x finds no `+` method for it,
     ## so `plot + theme(...)` silently returns NULL. The patchwork underneath
     ## keeps the alignment aplot computed and stays composable (#49).

@@ -178,6 +178,12 @@ layer_helix <- function(helix_data, overlap = FALSE, seq_numbers = 0){
         mapping_below$colour <- quote(I(col))
       }
 
+    helix_arc <- function(data, mapping, ...) {
+        layer <- geom_arc(data = data, mapping = mapping, ...)
+        layer$msa_helix <- if (identical(mapping, mapping_above)) "above" else "below"
+        layer
+    }
+
     if(overlap) {
         if(!is.list(helix_data)| length(helix_data) != 2){
             stop("Overlapping structures must input a list with
@@ -193,21 +199,21 @@ layer_helix <- function(helix_data, overlap = FALSE, seq_numbers = 0){
                                       predicted = helix_data[["predicted"]])
 
         if (overlap_data[["above_justknown"]] %>% nrow == 0){
-            ly_up <- geom_arc(data = overlap_data[["above_both"]],
+            ly_up <- helix_arc(data = overlap_data[["above_both"]],
                               mapping = mapping_above)
-            ly_below <- geom_arc(data = overlap_data[["below"]], 
+            ly_below <- helix_arc(data = overlap_data[["below"]],
                                  mapping = mapping_below)
             return(list(ly_up, ly_below))
 
         }else {
-            ly_up <- geom_arc(data = overlap_data[["above_both"]],
+            ly_up <- helix_arc(data = overlap_data[["above_both"]],
                               mapping = mapping_above)
             ly_up_justknown <- 
-              geom_arc(data = overlap_data[["above_justknown"]], 
+              helix_arc(data = overlap_data[["above_justknown"]],
                        mapping = mapping_above, 
                        color = "black")
             
-            ly_below <- geom_arc(data = overlap_data[["below"]], 
+            ly_below <- helix_arc(data = overlap_data[["below"]],
                                  mapping = mapping_below)
             return(list(ly_up, ly_up_justknown, ly_below))
         }
@@ -217,9 +223,9 @@ layer_helix <- function(helix_data, overlap = FALSE, seq_numbers = 0){
             if(!"col" %in% names(helix_data[["known"]])) {
                 mapping_below$colour <- quote(I("#8fce5e"))
             }
-            ly_up <- geom_arc(data = helix_data[["known"]], 
+            ly_up <- helix_arc(data = helix_data[["known"]],
                               mapping = mapping_below)
-            ly_below <- geom_arc(data = helix_data[["predicted"]], 
+            ly_below <- helix_arc(data = helix_data[["predicted"]],
                                  mapping = mapping_above)
             return(list(ly_up, ly_below))
 
@@ -227,7 +233,7 @@ layer_helix <- function(helix_data, overlap = FALSE, seq_numbers = 0){
             if("col" %in% names(helix_data)){
                 mapping_above$colour <- quote(I(col))
             }
-            ly_arc <- geom_arc(data = helix_data, mapping = mapping_above)
+            ly_arc <- helix_arc(data = helix_data, mapping = mapping_above)
             return(ly_arc)
         }else {
             stop("Only a data frame or a list with 2 of helix data are allowed.

@@ -7,7 +7,7 @@
 facet_msa(field)
 }
 \arguments{
-\item{field}{a numeric vector of the field size.}
+\item{field}{a single positive whole number of alignment columns per panel.}
 }
 \value{
 ggplot layers

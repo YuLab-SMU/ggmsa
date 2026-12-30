@@ -387,9 +387,14 @@ simplify_hdata(hdata, sim_msa)
   the same blocks.
 - `position_highlight` keeps the complete alignment in the main layers, so
   highlight boxes can be combined with `geom_msaBar()` and other layers.
-- The MSA theme uses a fixed aspect ratio by default. Use
-  `facet_msa(field = ...)` or `+ coord_cartesian()` when the plot should follow
-  the width and height passed to `ggsave()`.
+- `facet_msa(field = 50)` keeps the fixed aspect ratio and reserves 50 columns
+  in every panel, including a short final block. No manual padding is needed.
+  Choose a positive whole number for `field`. GC summaries appear once, in
+  the final block.
+- To follow the dimensions passed to `ggsave()`, add `+ coord_cartesian()`
+  before `geom_msaBar()` or use
+  `(p + geom_msaBar() + facet_msa(50)) & coord_cartesian()` for the whole
+  patchwork. With a patchwork, `+` changes only the active plot.
 - For custom domain tracks or combined figures, add `geom_rect()` layers or
   compose plots with `patchwork` or `aplot`.
 
@@ -399,15 +404,12 @@ simplify_hdata(hdata, sim_msa)
   can leave numeric y-axis labels instead of sequence names. Use
   `font = NULL` when sequence names matter, or override the axis with
   `scale_y_continuous()`.
-- `facet_msa()` uses a shared x scale, so a short final panel can show
-  wider-looking characters. Pad the last block with `NA` positions so all
-  panels have the same width.
 - `coord_flip()` is not supported for `ggmsa()` plots; use `facet_msa()` or
   `coord_cartesian()` for wide layouts instead.
 - Native domain and secondary-structure annotation tracks are not currently
   built in. Use `geom_rect()` overlays or `aplot`/`patchwork`; characters
-  without bundled glyph outlines (for example `*`) can be coloured through
-  `custom_color` when `font = NULL`.
+  without bundled glyph outlines (for example `*`) retain their background
+  tiles. Use `custom_color` to assign a distinct tile colour.
 
 ### Performance and export
 

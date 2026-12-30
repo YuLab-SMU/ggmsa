@@ -87,9 +87,11 @@ geom_msa <- function(data, font = "helvetical",
                      ignore_gaps = ignore_gaps,
                      ref = ref)
 
-    #legend work
-    xx <- data[,c("character","color")] %>% unique()
-    xx <- xx[!is.na(xx$color),]
+    bg_data <- tile_granularity(data)
+
+    #legend work (deduplicate on cell-level bg_data instead of ~150x glyph vertices)
+    non_na_bg <- bg_data[!is.na(bg_data$color), c("character", "color"), drop = FALSE]
+    xx <- non_na_bg[!duplicated(paste(non_na_bg$character, non_na_bg$color, sep = "\r")), , drop = FALSE]
     cols <- unique(xx$color)
     labs <- vapply(cols, function(cl) {
         dup_char <- as.character(xx[["character"]][xx$color == cl])
@@ -100,9 +102,6 @@ geom_msa <- function(data, font = "helvetical",
     scale_tile_cols <- scale_fill_manual(values = cols,
                                          breaks = cols,
                                          labels = labs)
-
-
-    bg_data <- tile_granularity(data)
 
     if (consensus_views && show.legend) {
         stop("legends catn't be shown in the consensus view!")
@@ -183,6 +182,8 @@ geom_msa <- function(data, font = "helvetical",
         data$yy = data$yy - as.numeric(data$name) + data$y
     }
 
+    ## Missing outlines still contribute to the background and source data.
+    if (anyNA(data$x)) data <- data[!is.na(data$x), , drop = FALSE]
     label_mapping <- aes(x = x, y = yy, group = group)
 
     # glyph foreground colour is chosen from the background colour in msa_data()

@@ -40,32 +40,33 @@ bar_theme <- function(tidy){
         scale_y_continuous(breaks = NULL),
         scale_fill_gradientn(colours = color_palettes(100)),
         theme_minimal() +
-            theme(panel.grid.minor.x = element_blank(), 
+            theme(strip.text = element_blank(),
+                  panel.grid.minor.x = element_blank(), 
                   panel.grid.major.x = element_blank())
         )
 }
 
 facet_scale <- function(facetData, field) {
-    facet0_pos <- facetData[facetData$facet == 0,"position"]
+    facet0_pos <- facetData[facetData$facet == 0, "position"]
     msa_start <- min(facet0_pos)
-    
-    ## x labels of facet 0
-    facet0_xl_scale <- pretty(min(facet0_pos):max(facet0_pos)) 
-    
-    ## assign the start postion to the first label
-    facet0_xl_scale[1] <- msa_start 
-    xl_scale <- facet0_xl_scale
-    for(i in max(facetData$facet) %>% seq_len) {
-        scale_i <- facet0_xl_scale + field * i
-        if(msa_start > 1) scale_i[1] <- scale_i[1] + 1
-        #print(scale_i)
-        xl_scale <- xl_scale %>% c(scale_i)
+    facet0_end <- msa_start + field - 1
+
+    ## x labels of facet 0 bounded strictly within [msa_start, facet0_end]
+    facet0_xl_scale <- pretty(c(msa_start, facet0_end))
+    facet0_xl_scale[1] <- msa_start
+    facet0_xl_scale <- unique(round(facet0_xl_scale[facet0_xl_scale >= msa_start &
+                                              facet0_xl_scale <= facet0_end]))
+
+    max_f <- max(facetData$facet)
+    if (max_f > 0) {
+        offsets <- rep(seq_len(max_f) * field, each = length(facet0_xl_scale))
+        xl_scale <- c(facet0_xl_scale,
+                      rep.int(facet0_xl_scale, max_f) + offsets)
+    } else {
+        xl_scale <- facet0_xl_scale
     }
-    max_pos <- facetData$position %>% max
+
+    max_pos <- max(facetData$position)
     xl_scale <- xl_scale[xl_scale <= max_pos]
     return(xl_scale)
 }
-
-
-
-
