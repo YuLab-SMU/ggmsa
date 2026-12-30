@@ -182,6 +182,8 @@ geom_msa <- function(data, font = "helvetical",
         data$yy = data$yy - as.numeric(data$name) + data$y
     }
 
+    ## Missing outlines still contribute to the background and source data.
+    if (anyNA(data$x)) data <- data[!is.na(data$x), , drop = FALSE]
     label_mapping <- aes(x = x, y = yy, group = group)
 
     # glyph foreground colour is chosen from the background colour in msa_data()

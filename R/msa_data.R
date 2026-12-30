@@ -159,7 +159,10 @@ msa_data <- function(tidymsa, font = "helvetical",
     glyph_info <- lapply(unique_chars, function(ch) {
         dd <- data_sp[[ch]]
         if (is.null(dd) || nrow(dd) == 0L) {
-            return(list(template = NULL, dx = numeric(), dy = numeric(), n = 0L))
+            ## Retain one row for the tile and msa2tidy(), even if the
+            ## entire alignment consists of unsupported symbols.
+            return(list(order = 1L, dx = NA_real_,
+                        dy = NA_real_, n = 1L))
         }
         rngx <- diff(range(dd$x))
         rngy <- diff(range(dd$y))
@@ -192,38 +195,23 @@ msa_data <- function(tidymsa, font = "helvetical",
                 }
             }
         }
-        list(template = dd,
+        list(order = dd$order,
              dx = xs - min(xs) - offx,
              dy = ys - min(ys) - offy,
              n = nrow(dd))
     })
 
     ns <- vapply(glyph_info, `[[`, integer(1), "n")
-    non_empty <- which(ns > 0L)
-    tmpl_ref <- if (length(non_empty) > 0L) glyph_info[[non_empty[1L]]]$template else NULL
-    extra_cols <- if (!is.null(tmpl_ref)) setdiff(colnames(tmpl_ref), c("x", "y")) else character()
 
     pool_dx <- unlist(lapply(glyph_info, `[[`, "dx"), use.names = FALSE)
     pool_dy <- unlist(lapply(glyph_info, `[[`, "dy"), use.names = FALSE)
-    pool_extra <- lapply(setNames(extra_cols, extra_cols), function(nn) {
-        unlist(lapply(glyph_info, function(g) {
-            if (is.null(g$template)) NULL else g$template[[nn]]
-        }), use.names = FALSE)
-    })
+    pool_order <- unlist(lapply(glyph_info, `[[`, "order"), use.names = FALSE)
 
     starts <- if (length(ns) > 0L) c(1L, cumsum(ns)[-length(ns)] + 1L) else integer()
     ci <- match(ch_chr, unique_chars)
     nv <- ns[ci]
-    keep_cells <- nv > 0L
-    if (!all(keep_cells)) {
-        active_cells <- which(keep_cells)
-        nv_act <- nv[active_cells]
-        cell_id <- rep.int(active_cells, nv_act)
-        v_idx <- sequence(nv_act, from = starts[ci[active_cells]])
-    } else {
-        cell_id <- rep.int(seq_len(n_cells), nv)
-        v_idx <- sequence(nv, from = starts[ci])
-    }
+    cell_id <- rep.int(seq_len(n_cells), nv)
+    v_idx <- sequence(nv, from = starts[ci])
 
     ## Compute polygon group string once per cell (N_cells) instead of per vertex (~60 * N_cells)
     cell_group <- paste0("V", y$position, "L", ypos)
@@ -232,11 +220,9 @@ msa_data <- function(tidymsa, font = "helvetical",
     out_cols <- list(
         label = unname(y$name)[cell_id],
         x = pool_dx[v_idx] + cell_pos[cell_id],
-        yy = pool_dy[v_idx] + ypos[cell_id]
+        yy = pool_dy[v_idx] + ypos[cell_id],
+        order = pool_order[v_idx]
     )
-    for (nn in extra_cols) {
-        out_cols[[nn]] <- unname(pool_extra[[nn]])[v_idx]
-    }
     for (nn in cell_cols) {
         out_cols[[nn]] <- unname(y[[nn]])[cell_id]
     }

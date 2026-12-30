@@ -31,9 +31,8 @@ geom_seed1 <- function(tidyData, seed, star) {
     char <- seq_first$character
     char <- paste(char, collapse = "")
     seedPos <- regexpr(seed,char)
-    #locate <- str_locate(char, seed)
-    #df_locate <- as.data.frame(locate)
-    #seedPos <- df_locate$start # start position of seed region
+    if (seedPos < 0) return(list())
+    seedPos <- seq_first$position[seedPos]
     seedLen <- nchar(seed) # length of seed region
     numSeq <- max(tidyData$y) # number of sequences
     shadingLen <- getOption("shadingLen") #shading width
@@ -46,7 +45,7 @@ geom_seed1 <- function(tidyData, seed, star) {
 
     shadingData <- data.frame(x = c(x, x, xx, xx),
                     y = c(y, yy, yy, y),
-                    t = c('a', 'a', 'a','a'))
+                    t = c('a', 'a', 'a','a'), seed_box = TRUE)
     starData <- data.frame(star_x = seq(seedPos, length.out = nchar(seed)),
                             star_y = rep(y, times = nchar(seed)))
 

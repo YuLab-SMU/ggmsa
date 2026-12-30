@@ -1,3 +1,8 @@
+# ggmsa 1.21.1.003
+
++ `facet_msa()` preserves fixed aspect ratios and pads the last block to the requested whole number of columns (#72). Seed, GC, helix, logo and conservation layers follow the alignment blocks.
++ Unsupported glyphs retain their background tiles. Alignment slicing and glyph assembly now avoid repeated work.
+
 # ggmsa 1.21.1.002
 
 + Glyph foreground colour is now chosen automatically from the background colour using the WCAG contrast ratio; dark cells receive light glyphs (2026-12-20, Sun)

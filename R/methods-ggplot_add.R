@@ -68,13 +68,9 @@ msa_add <- function(plot, object, ...) {
         origin <- min(src$position)
         idx <- seq.int(n_before + 1L, length(target$layers))
         for (k in idx) {
-            d <- target$layers[[k]]$data
-            if (is.data.frame(d) &&
-                    ("position" %in% names(d) || "logo_x" %in% names(d))) {
-                target$layers[[k]]$data <- facet_data(
-                    d, field = target$ggmsa_field, origin = origin
-                )
-            }
+            target$layers[[k]] <- facet_msa_layer(
+                target$layers[[k]], target$ggmsa_field, origin, max(src$position)
+            )
         }
     }
 
@@ -160,7 +156,7 @@ ggplot_add.facet_msa <- function(object, plot, ...){
                 ## `facet_msa() + geom_msaBar()` (#72).
                 if (!is.null(align_idx) && panel == align_idx &&
                         !is.null(current$ggmsa_coord) &&
-                        current$coordinates$is_free()) {
+                        identical(current$coordinates, current$ggmsa_bar_coord)) {
                     current$coordinates <- current$ggmsa_coord
                 }
                 plot[[panel]] <- ggplot_add(object, current, ...)
@@ -177,19 +173,8 @@ ggplot_add.facet_msa <- function(object, plot, ...){
     ## Every layer carries its own slice of the alignment (highlight boxes,
     ## annotation geoms, ...), so each one is faceted independently rather
     ## than being overwritten positionally.
-    plot$layers <- lapply(plot$layers, function(ly) {
-        d <- ly$data
-        if (is.data.frame(d) && ("position" %in% names(d) || "logo_x" %in% names(d))) {
-            ly_clone <- structure(
-                list2env(as.list.environment(ly, all.names = TRUE),
-                         parent = parent.env(ly)),
-                class = class(ly)
-            )
-            ly_clone$data <- facet_data(d, field, origin = origin)
-            return(ly_clone)
-        }
-        ly
-    })
+    plot$layers <- lapply(plot$layers, facet_msa_layer, field = field,
+                          origin = origin, last = max(msaData$position))
 
     ## Only update ggmsa_data on panels that carry alignment source data;
     ## stamping bar_data onto the bar panel would confuse msa_panel() (#72).
@@ -249,6 +234,7 @@ ggplot_add.msaBar <- function(object, plot, ...){
     has_coord_msg <- plot
     has_coord_msg$coordinates <- coord_cartesian()
     plot <- has_coord_msg
+    plot$ggmsa_bar_coord <- plot$coordinates
     ## an <aplot> composition is inert: ggplot2 4.x finds no `+` method for it,
     ## so `plot + theme(...)` silently returns NULL. The patchwork underneath
     ## keeps the alignment aplot computed and stays composable (#49).

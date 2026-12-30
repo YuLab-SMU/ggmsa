@@ -52,10 +52,10 @@ facet_scale <- function(facetData, field) {
     facet0_end <- msa_start + field - 1
 
     ## x labels of facet 0 bounded strictly within [msa_start, facet0_end]
-    facet0_xl_scale <- pretty(msa_start:facet0_end)
+    facet0_xl_scale <- pretty(c(msa_start, facet0_end))
     facet0_xl_scale[1] <- msa_start
-    facet0_xl_scale <- unique(facet0_xl_scale[facet0_xl_scale >= msa_start &
-                                              facet0_xl_scale <= facet0_end])
+    facet0_xl_scale <- unique(round(facet0_xl_scale[facet0_xl_scale >= msa_start &
+                                              facet0_xl_scale <= facet0_end]))
 
     max_f <- max(facetData$facet)
     if (max_f > 0) {
